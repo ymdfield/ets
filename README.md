@@ -1,5 +1,8 @@
 # ets
 
+> [!NOTE]
+> All content in this repository was generated entirely by an LLM (GPT-6.3 Astra).
+
 `ets` is a Lean project studying type safety, conformance to specifications and preservation of purity when adding APIs to a base language. One Lean package contains the general-purpose `ExtensibleTypeSystem` (ETS) library and the languages, APIs and proofs built with it.
 
 The base language defines how it accepts extensions. Once you select APIs and assemble a language, the ETS definitions determine the progress, preservation and soundness propositions to prove for that language. Each base language determines how to compose proofs.
