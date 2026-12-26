@@ -1,7 +1,7 @@
 import Languages.SystemFC.Safety.Rewriting.Rewrite
 
-/-! 補題28・29。キャストを押し込む規則の副条件と、簡約前の項の型付けは
-独立に与えられる。同じ証拠や項の二つの導出が与える型を照合する。 -/
+/-! Lemmas 28 and 29. Cast-pushing side conditions and typing of the unreduced term are
+independent inputs. Compare types from two derivations for the same evidence or term. -/
 namespace Languages.SystemFC.Base
 open ETS ETS.Binding Role Judgment
 
@@ -16,7 +16,8 @@ def UniqueCo (R : IC (Judgment E)) : Judgment E → Prop
     r = s ∧ A = C ∧ B = D
   | _ => True
 
-/-- 最外の構文で相手の規則を特定し、対応する子だけに帰納法の仮定を使う。 -/
+/-- Identify the other rule by outermost syntax and apply induction hypotheses only to
+corresponding children. -/
 theorem uniqueCoCases : IC.Cases R (IC.collect (typing (env := g))) (UniqueCo R) := by
   rintro j ⟨rule,shape⟩ ps ih
   clear ps

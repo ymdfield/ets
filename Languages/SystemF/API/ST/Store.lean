@@ -1,7 +1,8 @@
 import Languages.SystemF.API.ST.Syntax
 
-/-! Moggi & Sabry §6.3 の動的環境を局所的に束縛する。局所ストアの破棄後も、
-結果や別のストアの型に現れる領域と番地の宣言を `hide` で保持する。 -/
+/-! Bind the dynamic environment of Moggi & Sabry §6.3 locally. After discarding a local store,
+`hide` retains region and address declarations appearing in the result or in types in other
+stores. -/
 namespace Languages.SystemF.ST
 open ETS ETS.Binding ST.Runtime
 
@@ -20,8 +21,9 @@ def extendStore (Γ : Env E n m) (D : Runtime.Scope) (W : StoreTy E n D) :
   Fin.addCases (fun i => renameTy (Fin.castAdd D.regions) (Γ i))
     (fun i => stref (tvar (Fin.natAdd n (D.address i).1)) (W i))
 
-/-- `B` は現在の状態型を参照できる。`W` はさらに終了した内側の計算の
-状態型を参照できる。格納した項の型付けは現在の領域の全セルに要求する。 -/
+/-- `B` may refer to the current state type. `W` may additionally refer to state types of
+completed inner computations. Stored terms must be well typed in every cell of the current
+region. -/
 def storePremises (Γ : Env E n m) (r k : Nat) (D : Runtime.Scope)
     (W : StoreTy E n (D.active r k)) (h : Fin k → Body E n m (D.active r k))
     (e : Body E n m (D.active r k)) (B : Ty E (n+(D.regions+1))) :

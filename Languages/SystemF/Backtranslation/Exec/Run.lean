@@ -1,9 +1,10 @@
 import Languages.SystemF.Backtranslation.Eval.Ordinary
 import Languages.SystemF.Backtranslation.Exec.Phase
 
-/-! 履歴の操作位置が `j` なら開始時から逆翻訳は既に `j` 歩以上進んでいる。
-残りの `k` 歩が同一区間内で進む場合と、次の操作へ進む場合を合成する。
-入れ子の実行では `enter` の一歩を消費して通常評価の帰納仮定を使う。 -/
+/-! At operation position `j` in the history, the back-translation has taken at least `j` steps
+since the start. Combine the cases where the remaining `k` steps stay in this segment or
+proceed to the next operation. For nested execution consume one `enter` step and use the
+ordinary evaluation induction hypothesis. -/
 namespace Languages.SystemF.WithST.NoStrict.Replay
 open ETS ETS.Binding ST.Erased
 local infixl:70 " ◃ " => Untyped.app

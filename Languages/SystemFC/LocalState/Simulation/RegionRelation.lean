@@ -1,8 +1,8 @@
 import ExtensibleTypeSystem.Libraries.Fresh
 import Languages.SystemFC.LocalState.Erased.Noninterference
 
-/-! 閉じた局所計算を左だけに許す。`skip` は自由変数の代入で変わらず、
-結果が参照する領域も増えない。 -/
+/-! Allow closed local computations only on the left. Free variable substitution leaves `skip`
+unchanged, and the result refers to no additional regions. -/
 namespace Languages.SystemFC.WithST.Erased
 open ETS ETS.Fresh Term
 

@@ -1,8 +1,8 @@
 import Languages.SystemFC.LocalState.Stack.ValueStack
 
-/-! `castPure` と構成子のキャスト移動で結果の型引数が露出する。
-終了済み領域の発行は kind からは分からないので、証拠の構文と
-大域公理の公開性から両端について導く。 -/
+/-! `castPure` and moving casts through constructors expose result type arguments. Kinds do not
+establish issuance of retired regions, so derive issuance at both endpoints from evidence
+syntax and the public nature of global axioms. -/
 namespace Languages.SystemFC.WithST
 open ETS ETS.Binding Languages.SystemFC.ST ST.Runtime
 variable {g : WithPrelude source} {n p d m : Nat} {w : World ops} {A B : Ty ops n}

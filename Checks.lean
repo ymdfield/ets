@@ -19,7 +19,7 @@ import ExtensibleTypeSystem.Commands
 namespace Checks
 open Languages.SystemF
 
--- 値でない初期値と書込み値も許し、二つの局所計算を同一の公開文脈で消去する。
+-- Eliminate both local computations in the same public context, allowing nonvalues at initialization and on writes.
 example {A u v} (hu : WithST.Typed u A) (hv : WithST.Typed v A) :
     WithST.Contextual A (WithST.Public.runWriteRead A u (WithST.Public.runPure A v)) v := by
   intro C h

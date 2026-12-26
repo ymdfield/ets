@@ -1,7 +1,8 @@
 import Languages.SystemF.Observation.Fix
 
-/-! `WithFix` の観測型は Church 符号の Unit。関数型の穴に到達したとき、
-観測を終えるには必ずその関数を適用する。型抽象はそれ自体が値である。 -/
+/-! The observation type of `WithFix` is Church-encoded Unit. Once evaluation reaches a
+function-typed hole, completing the observation requires applying the function. Type
+abstractions are themselves values. -/
 namespace Languages.SystemF.WithFix
 open ETS ETS.Binding
 local notation "T" => Closed Fix.ops
@@ -181,7 +182,8 @@ private theorem transfer {p : T} (hp : Bottom p) (q : T)
     · obtain ⟨_,t,w⟩ := ih v td (unique (step p) u)
       exact ⟨_,.cons (step q) t,w⟩
 
-/-- 観測型 `∀α. α → α` に対し、関数型の発散と適用時の発散は区別できない。 -/
+/-- At observation type `∀α. α → α`, divergence at function type is indistinguishable from
+divergence on application. -/
 theorem head_equiv : Contextual F (loop F) delayed := by
   intro C ty
   exact ⟨transfer bottom_loop _ ty,transfer bottom_delayed _ ty⟩

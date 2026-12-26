@@ -1,7 +1,7 @@
 import Languages.SystemF.Backtranslation.Exec.Stack
 
-/-! 一区間の終点は、`runST` への返却か、ヒープ操作の直後に継続へ
-値を渡す位置である。後者では履歴の長さが必ず一つ増える。 -/
+/-! A segment ends at a return to `runST` or when passing a value to a continuation immediately
+after a heap operation. The latter always extends the history by one. -/
 namespace Languages.SystemF.WithST.NoStrict.Replay
 open ETS ETS.Binding ST.Erased Demand
 local infixl:70 " ◃ " => Untyped.app

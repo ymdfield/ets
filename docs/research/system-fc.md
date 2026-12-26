@@ -1,47 +1,47 @@
-# GADT を符号化できる role 付き左線形 System FC の型安全性証明
+# Type safety proofs for left-linear System FC with roles and a GADT encoding
 
-調査日：2026年12月24日
+Survey date: December 24, 2026
 
-本調査の対象は、依存型を含まず、GADT を符号化できる role 付きの左線形 System FC である。
-この条件で項の簡約について型保存と進行性の両方の証明を掲載した論文のうち、
-公開資料で確認できた最新のものは Breitner ほか
+This survey covers left-linear System FC with roles, supporting GADT encodings but excluding dependent types.
+Among papers satisfying these criteria that give proofs of both preservation and progress for term reduction,
+the latest we could verify from public sources was Breitner et al.,
 [Safe zero-cost coercions for Haskell](https://doi.org/10.1017/S0956796816000150)
-（Journal of Functional Programming 26, e15, 2016年7月28日公開）である。
-以下の節・図・定理番号は、版の指定がない限り [JFP 2016 版の全文](https://richarde.dev/papers/2016/coercible-jfp/coercible-jfp.pdf)に従う。
-本研究では、JFP 2016 版の [`Co_ForAll` の kind](#co_forall-の-kind) を `⋆` と明示し、
-`S_TAbsCong` に[文脈の修正](#修正案とその根拠)を施した体系を採用する。
-掲載された簡約規則を字義通りに読むと、定理51の進行性には反例がある。
+(Journal of Functional Programming 26, e15, published July 28, 2016).
+Unless otherwise indicated, section, figure and theorem numbers refer to the [full JFP 2016 version](https://richarde.dev/papers/2016/coercible-jfp/coercible-jfp.pdf).
+We adopt the JFP 2016 system with the [kind in `Co_ForAll`](#kind-in-co_forall) made explicit as `⋆`
+and a [correction to the context](#proposed-correction-and-rationale) in `S_TAbsCong`.
+A literal reading of the published reduction rules admits a counterexample to progress in Theorem 51.
 
-## ICFP 2014 拡張版との比較
+## Comparison with the extended ICFP 2014 version
 
-2016年版は [ICFP 2014 版](https://doi.org/10.1145/2628136.2628141)の改訂増補版である（§1）。
-比較には証明を収録した [2014年拡張版 MS-CIS-14-07](https://richarde.dev/papers/2014/coercible/coercible-ext.pdf) を用いる。
-両版とも三つの role を持ち、GADT の等式証拠を `case` の枝で束縛する。
-`Co_Nth` が newtype の表現等式を分解できない点も共通する。
+The 2016 paper revises and extends the [ICFP 2014 paper](https://doi.org/10.1145/2628136.2628141) (§1).
+We compare it with the [extended 2014 version MS-CIS-14-07](https://richarde.dev/papers/2014/coercible/coercible-ext.pdf), which includes the proofs.
+Both versions have three roles and bind GADT equality evidence in `case` branches.
+In both, `Co_Nth` cannot decompose representational equality of newtypes.
 
-| 比較項目 | 2014年拡張版 | 2016年版 |
+| Topic | Extended 2014 version | 2016 version |
 | --- | --- | --- |
-| coercion と role の規則 | 図4・6 | 図5・7 |
-| 型族公理の左線形性・重なりの条件 | 付録 D 条件1(b)(iv)・1(e) | 付録 F.1 条件2(d)・2(e)。付録 B の整形式性と分け、整合性の証明で使用 |
-| 型抽象の評価 | 付録 C.1・C.3。`Λa:κ.e` は常に値。型適用時に型引数を代入 | 付録 A.1・A.3。`Λa:κ.v` が値。型抽象の下でも簡約し、`S_APush` は cast を外に移す |
-| 型保存 | 定理22。簡約関係は文脈を添字に持たない | 定理34。簡約関係は文脈 `Γ` を添字に持ち、push 規則が参照する |
-| 整合性・進行性の対象 | 定義24・補題36・定理39。空文脈 | 定義36・補題48・定理51。型変数だけの文脈も許す |
-| 型消去前後の簡約の対応 | 対応する定理なし | 付録 H、定理67・69 |
+| Coercion and role rules | Figures 4 and 6 | Figures 5 and 7 |
+| Left-linearity and overlap conditions for type family axioms | Appendix D, conditions 1(b)(iv) and 1(e) | Appendix F.1, conditions 2(d) and 2(e), separate from well-formedness in Appendix B and used in the consistency proof |
+| Evaluation of type abstractions | Appendices C.1 and C.3. `Λa:κ.e` is always a value. Substitute the type argument at type application. | Appendices A.1 and A.3. `Λa:κ.v` is a value. Reduction proceeds under type abstractions; `S_APush` moves a cast outward. |
+| Preservation | Theorem 22. Reduction is not indexed by a context. | Theorem 34. Reduction is indexed by context `Γ`, which the push rules consult. |
+| Scope of consistency and progress | Definition 24, Lemma 36 and Theorem 39. Empty context. | Definition 36, Lemma 48 and Theorem 51. Contexts containing only type variables are also allowed. |
+| Correspondence of reductions before and after type erasure | No corresponding theorem | Appendix H, Theorems 67 and 69 |
 
-たとえば `Λa:⋆. (λf:a → a. f) (λx:a. x)` は、2014年版では値である。
-2016年版では型適用を待たずに `Λa:⋆. λx:a. x` へ一歩簡約する。
-この違いは、`runST` に渡す `∀s. ST s A` の評価をどこまで進めてから領域を生成するかに関わる。
-型抽象の内側の評価と、`ST` の状態操作を実行する規則とは区別する必要がある。
+For example, `Λa:⋆. (λf:a → a. f) (λx:a. x)` is a value in the 2014 version.
+In the 2016 version it reduces in one step to `Λa:⋆. λx:a. x` without waiting for type application.
+This distinction affects how far evaluation of the `∀s. ST s A` argument to `runST` proceeds before region creation.
+Evaluation inside a type abstraction must be distinguished from rules executing `ST` state operations.
 
-Haskell 側では、2014年版が `Coercible` を型クラスのインスタンスで説明するのに対し、
-2016年版は表現等式の制約として専用の解法を与える（§5・§7.2）。
-これにより既知の `Coercible` 制約を分解できる場合が増えた。FC の `Co_Nth` 自体は2014年版にもある。
+On the Haskell side, the 2014 paper explains `Coercible` through type class instances,
+whereas the 2016 paper gives a dedicated solver for it as a representational equality constraint (§§5 and 7.2).
+This permits decomposition of given `Coercible` constraints in more cases. FC's `Co_Nth` itself already appears in 2014.
 
-### `Co_ForAll` の kind
+### Kind in `Co_ForAll`
 
-[§4.2](https://richarde.dev/papers/2016/coercible-jfp/coercible-jfp.pdf#page=15) は、等式の kind の注記を省略する場合があると述べている。
-本研究では、図5の `Co_ForAll` で省略された kind を、前提・結論ともに `⋆` と読む。
-`∼⋆ρ` は kind `⋆`、role `ρ` での等式を表す。束縛変数の kind `κ` と等式の role `ρ` は任意である。
+[§4.2](https://richarde.dev/papers/2016/coercible-jfp/coercible-jfp.pdf#page=15) notes that kind annotations on equalities are sometimes omitted.
+We read the omitted kind in `Co_ForAll` in Figure 5 as `⋆` in both premise and conclusion.
+`∼⋆ρ` denotes equality at kind `⋆` and role `ρ`. The bound variable's kind `κ` and the equality role `ρ` are arbitrary.
 
 ```text
           Γ, a:κ ⊢ γ : τ ∼⋆ρ σ
@@ -49,22 +49,22 @@ Haskell 側では、2014年版が `Coercible` を型クラスのインスタン�
 Γ ⊢ ∀a:κ.γ : (∀a:κ.τ) ∼⋆ρ (∀a:κ.σ)
 ```
 
-等式の kind を判断の添字に持たない表記では、前提を `Γ, a:κ ⊢ γ : τ ∼ρ σ`、
-`Γ, a:κ ⊢ τ : ⋆`、`Γ, a:κ ⊢ σ : ⋆` と書く。後二者から、付録 A.2 の `Ty_ForAll` により結論の両辺に kind `⋆` が付く。
+In notation that does not index judgments by the kind of the equality, write the premises as `Γ, a:κ ⊢ γ : τ ∼ρ σ`,
+`Γ, a:κ ⊢ τ : ⋆` and `Γ, a:κ ⊢ σ : ⋆`. The latter two give both sides of the conclusion kind `⋆` by `Ty_ForAll` in Appendix A.2.
 
-例えば `a : ⋆ → ⋆` のとき、`Co_Refl` は `a` と `a` の等式を kind `⋆ → ⋆` で与える。
-本体の kind を制限しないと、`Co_ForAll` はどの kind も持たない `∀a:(⋆ → ⋆). a` 同士の等式を導いてしまう。
-一方、`∀a:(⋆ → ⋆). a (∀b:⋆. b)` では本体の kind が `⋆` なので、同じ束縛変数の下で `Co_ForAll` を適用できる。
+For example, if `a : ⋆ → ⋆`, then `Co_Refl` equates `a` with itself at kind `⋆ → ⋆`.
+Without restricting the body's kind, `Co_ForAll` would equate `∀a:(⋆ → ⋆). a` with itself even though it has no kind.
+By contrast, the body of `∀a:(⋆ → ⋆). a (∀b:⋆. b)` has kind `⋆`, so `Co_ForAll` applies under the same binder.
 
-2014年拡張版 §4.2 は両辺の kind の一致を証明できる性質と述べ、[2016年版付録 D.4](https://richarde.dev/papers/2016/coercible-jfp/coercible-jfp.pdf#page=56) は整形式性と kind の一致を補題24・25として掲げる。
-本研究でもこれらをメタ定理として扱う。上記の kind 指定は本研究の解釈であり、著者による訂正は確認していない。
+The extended 2014 version (§4.2) describes agreement of the two kinds as provable. [Appendix D.4 of the 2016 version](https://richarde.dev/papers/2016/coercible-jfp/coercible-jfp.pdf#page=56) states well-formedness and kind agreement as Lemmas 24 and 25.
+We too treat these as metatheorems. The kind annotation above is our interpretation; we have not verified any correction by the authors.
 
-### 2016年版の `S_TAbsCong` と進行性
+### `S_TAbsCong` and progress in the 2016 version
 
-[出版社版 p.52–53](https://www.cambridge.org/core/services/aop-cambridge-core/content/view/FFB002A34C6B40EF150B5F357AA865DC/S0956796816000150a.pdf/safe-zero-cost-coercions-for-haskell.pdf#page=52)
-の `S_TAbsCong` は前提と結論の簡約に同じ文脈 `Γ` を使う。一方、定理51の `Tm_TAbs` の場合に
-帰納法の仮定が与えるのは、`Γ, a:κ` での本体の進行性である。この差は次の閉じた項に現れる。
-ここで `@a` は項への型適用を表す。
+In the [publisher's version, pp. 52–53](https://www.cambridge.org/core/services/aop-cambridge-core/content/view/FFB002A34C6B40EF150B5F357AA865DC/S0956796816000150a.pdf/safe-zero-cost-coercions-for-haskell.pdf#page=52),
+`S_TAbsCong` uses the same context `Γ` for reduction in its premise and conclusion. In the `Tm_TAbs` case of Theorem 51, however,
+the induction hypothesis gives progress of the body in `Γ, a:κ`. The following closed term exposes the difference.
+Here `@a` denotes type application to a term.
 
 ```text
 I = ∀b:⋆. b → b
@@ -73,16 +73,16 @@ i = Λb:⋆. λx:b. x
 t = Λa:⋆. (i ▷ γ) @a        : ∀a:⋆. a → a
 ```
 
-`i` は値であり、`i ▷ γ` は cast 付きの値なので、それ自体は簡約できない。
-本体の型適用を簡約する唯一の候補 `S_TPush` は、型引数 `a` の kind 判定を要求する。
-掲載規則のままでは外側の空文脈が渡るため、`∅ ⊢ a : ⋆` を導けない。
-本体は値でも cast 付きの値でもなく、外側の `S_APush` も適用できない。
-したがって `t` は定理51の三つの結論のいずれも満たさない。2014年版では `t` は値である。
+Since `i` is a value, `i ▷ γ` is a cast value and cannot reduce on its own.
+The sole candidate for reducing the type application in the body, `S_TPush`, requires a kinding judgment for type argument `a`.
+The published rule passes down the empty outer context, so `∅ ⊢ a : ⋆` is not derivable.
+The body is neither a value nor a cast value, and the outer `S_APush` cannot apply either.
+Thus `t` satisfies none of the three alternatives in Theorem 51. In the 2014 version `t` is a value.
 
-### 修正案とその根拠
+### Proposed correction and rationale
 
-`S_TAbsCong` の前提では、型付け規則 `Tm_TAbs` と同様に、本体の文脈に束縛変数 `a` を加える。
-`a` は `Γ` に対して新鮮とする。
+In the premise of `S_TAbsCong`, add the bound variable `a` to the body's context, as in the typing rule `Tm_TAbs`.
+Take `a` fresh for `Γ`.
 
 ```text
        e ⟶[Γ, a:κ] e′
@@ -90,8 +90,8 @@ t = Λa:⋆. (i ▷ γ) @a        : ∀a:⋆. a → a
  Λa:κ.e ⟶[Γ] Λa:κ.e′
 ```
 
-上の例では `a:⋆ ⊢ a : ⋆` が成り立つため、`S_TPush` を適用できる。
-`γ@a` は `γ` を型 `a` で具体化した証拠で、両辺の型は `a → a` である。
+In the example above `a:⋆ ⊢ a : ⋆` holds, so `S_TPush` applies.
+`γ@a` is the evidence obtained by instantiating `γ` at type `a`; both sides have type `a → a`.
 
 ```text
     Λa:⋆. ((i ▷ γ) @a)
@@ -100,141 +100,141 @@ t = Λa:⋆. (i ▷ γ) @a        : ∀a:⋆. a → a
 ⟶  (Λa:⋆. λx:a. x) ▷ (∀a:⋆. (γ@a))           S_APush
 ```
 
-最後の項は型 `∀a:⋆. a → a` の cast 付きの値である。この修正は任意の型抽象についても、
-次の二つの帰納法で必要な文脈を一致させる。
+The final term is a cast value of type `∀a:⋆. a → a`. For arbitrary type abstractions as well,
+this correction aligns the contexts needed in the following two inductions.
 
-- **型保存（定理34）**：`Γ ⊢ Λa:κ.e : ∀a:κ.τ` の導出から `Γ, a:κ ⊢ e : τ` を得る。
-  修正規則の前提に帰納法の仮定を適用すると `Γ, a:κ ⊢ e′ : τ` を得る。
-  `Tm_TAbs` により `Γ ⊢ Λa:κ.e′ : ∀a:κ.τ` が従う。
-- **進行性（定理51）**：`Γ` が型変数だけを含むなら `Γ, a:κ` も同様である。
-  本体に対する帰納法の仮定より、本体が値なら型抽象も値であり、cast 付きの値なら `S_APush` が適用できる。
-  本体が `Γ, a:κ` で一歩進むなら、修正した `S_TAbsCong` により型抽象が `Γ` で一歩進む。
+- **Preservation (Theorem 34)**: From a derivation of `Γ ⊢ Λa:κ.e : ∀a:κ.τ` obtain `Γ, a:κ ⊢ e : τ`.
+  Applying the induction hypothesis to the corrected rule's premise gives `Γ, a:κ ⊢ e′ : τ`.
+  Then `Tm_TAbs` yields `Γ ⊢ Λa:κ.e′ : ∀a:κ.τ`.
+- **Progress (Theorem 51)**: If `Γ` contains only type variables, so does `Γ, a:κ`.
+  Consider the induction hypothesis for the body. If it is a value, the abstraction is a value; if it is a cast value, `S_APush` applies.
+  If the body steps in `Γ, a:κ`, the corrected `S_TAbsCong` lets the abstraction step in `Γ`.
 
-この修正案は本調査によるものである。上記は両定理の該当する場合についての紙上の証明であり、
-修正後の体系全体の機械証明は未実施である。
+This survey proposes the correction. The arguments above are paper proofs of the relevant cases of both theorems;
+we have not mechanized the proof for the entire corrected system.
 
-### 構文と宣言の条件
+### Conditions on syntax and declarations
 
-§4 の脚注4と §4.2.4 に従い、型族と公理は常に飽和適用する。
-記号ごとに引数の個数を固定し、`F(τ̄)` と `F(γ̄)` は同じ個数の引数を取る。
-`F(τ̄)` の結果が関数 kind を持つ場合、さらに型を適用する構文は `F(τ̄) σ` である。
+Following footnote 4 of §4 and §4.2.4, always apply type families and axioms at saturation.
+Fix the arity of each symbol so `F(τ̄)` and `F(γ̄)` take the same number of arguments.
+If `F(τ̄)` has function kind, a further type application has syntax `F(τ̄) σ`.
 
-本研究では、`case` の枝を構成子名が重複しない列とする。
-付録 A.2 の `Tm_Case` は網羅性を要求するが、網羅性だけでは付録 A.3 の `S_Iota` で
-同じ構成子に複数の枝が該当し得る。補題32の決定性は型付けを仮定しないため、
-枝の一意性は構文に課し、宣言を参照する網羅性は型付けに課す。
+We take `case` branches to be a sequence with no duplicate constructor names.
+`Tm_Case` in Appendix A.2 requires exhaustiveness, but that alone would allow multiple branches
+for the same constructor in `S_Iota` in Appendix A.3. Since determinism in Lemma 32 assumes no typing,
+we require branch uniqueness in syntax and declaration-dependent exhaustiveness in typing.
 
-§4.3 の各パラメータへの role の割当てを、構成子を持たないデータ型にも適用する。
-`D : κ₁ → … → κₚ → ⋆` の role 列の長さは `p` とする。図7の `Roles_Data` だけでは、
-構成子がない場合にこの長さは決まらない。newtype の場合は付録 F.1 条件1(d) に従い、
-定義公理の引数の個数を用いる。条件1(c) の一意性は、左辺の先頭が同じ newtype である
-定義公理に課す。他の公理の右辺からその newtype を参照することは妨げない。
+We apply the per-parameter role assignment of §4.3 even to data types without constructors.
+For `D : κ₁ → … → κₚ → ⋆`, the role sequence has length `p`. Figure 7's `Roles_Data` alone
+does not determine this length in the absence of constructors. For newtypes, following Appendix F.1, condition 1(d),
+use the arity of the defining axiom. Apply uniqueness in condition 1(c) to defining axioms
+whose left sides have the same newtype head. Other axioms may still refer to that newtype on their right sides.
 
-図7の `Ω` はスコープ内の型変数から role への部分関数とする。
-`RTy_Var` は登録された role と要求された role の順序を調べる。
-`RTy_Phantom` は登録を要求せず、`RTy_ForAll` は新たな束縛変数に `N` を割り当てる。
+Take `Ω` in Figure 7 to be a partial function from in-scope type variables to roles.
+`RTy_Var` checks the ordering of the registered and required roles.
+`RTy_Phantom` requires no registration; `RTy_ForAll` assigns `N` to the newly bound variable.
 
-## GADT の符号化と左線形性
+## Encoding GADTs and left-linearity
 
-この体系は項と型を区別し、型等式の証拠である coercion に nominal（N）、
-representational（R）、phantom（P）の三つの role を設ける（§4、図4・5）。
-データ構成子は全称型変数、存在型変数、等式の証拠、項を引数に取る（§4.3、付録 B 条件3）。
+The system distinguishes terms from types and gives coercions, the evidence of type equality, three roles:
+nominal (N), representational (R) and phantom (P) (§4, Figures 4 and 5).
+Data constructors take universal type variables, existential type variables, equality evidence and terms as arguments (§4.3, Appendix B, condition 3).
 
-例として、二つの型添字の nominal 等式を表す GADT `Equal` を考える。
+For example, consider the GADT `Equal` expressing nominal equality of two type indices.
 
 ```text
-元の構成子型   Refl : ∀a:⋆. Equal a a
-FC の構成子型  Refl : ∀a:⋆. ∀b:⋆. (a ∼N b) ⇒ Equal a b
+Original constructor type   Refl : ∀a:⋆. Equal a a
+FC constructor type         Refl : ∀a:⋆. ∀b:⋆. (a ∼N b) ⇒ Equal a b
 ```
 
-`Equal` の両引数の role は N である（図7）。`Equal A A` の構成時には
-`A ∼N A` の反射律の証拠を渡す。`Equal A B` の値を `case` で照合すると、
-`Refl` の枝で `c : A ∼N B` が束縛される。たとえば `x : A` に対し、
-`sub c : A ∼R B` を使った cast `x ▷ sub c` の型は `B` となる（§4.2.1、付録 A.2）。
-付録 A.3 の `S_Iota` は構成時に渡した証拠を枝に代入する。
-照合対象が cast を伴う構成子値なら、[`S_KPush`](#s_kpush-の存在型変数) が先に等式の証拠と項引数を変換する。
+Both arguments of `Equal` have role N (Figure 7). To construct `Equal A A`,
+supply reflexivity evidence for `A ∼N A`. Matching a value of `Equal A B` with `case`
+binds `c : A ∼N B` in the `Refl` branch. For instance, given `x : A`,
+the cast `x ▷ sub c` using `sub c : A ∼R B` has type `B` (§4.2.1, Appendix A.2).
+`S_Iota` in Appendix A.3 substitutes the evidence supplied at construction into the branch.
+For a cast constructor value as scrutinee, [`S_KPush`](#existential-type-variables-in-s_kpush) first converts equality evidence and term arguments.
 
-**左線形性が制限するのは型族公理の左辺である。** 上の `Refl` は型族公理を使わない。
-付録 F.1 条件2(d) は、型族公理 `F(p₁, …, pₙ) ∼N τ` の引数列全体に各束縛変数が
-ちょうど一度現れることを要求する。
-たとえば `F(a, b) ∼N Pair a a` は左線形だが、`F(a, a) ∼N a` は左線形でない。
-条件2(c) は左辺の各パターンに型族を含めることを禁じる。
-条件2(e) は、二つの公理の左辺を一致させる任意の代入が右辺も一致させることを要求する。
-したがって、左線形性だけで整合性を結論することはできない。
+**Left-linearity restricts the left sides of type family axioms.** The `Refl` above uses no type family axiom.
+Condition 2(d) of Appendix F.1 requires each bound variable to occur exactly once
+across the entire argument sequence of a type family axiom `F(p₁, …, pₙ) ∼N τ`.
+For example, `F(a, b) ∼N Pair a a` is left-linear but `F(a, a) ∼N a` is not.
+Condition 2(c) excludes type families from every left-hand pattern.
+Condition 2(e) requires every substitution identifying the left sides of two axioms to identify their right sides as well.
+Thus left-linearity alone does not imply consistency.
 
-### `S_KPush` の存在型変数
+### Existential type variables in `S_KPush`
 
-[付録 A.3 の `S_KPush`](https://richarde.dev/papers/2016/coercible-jfp/coercible-jfp.pdf#page=53) は、
-外側の cast の証拠 `η : D τ̄ ∼R D τ̄′` を使い、構成子の各引数に必要な coercion を組み立てる。
-規則中の lifting の式は、親データ型のパラメータ `aᵢ` に対する `nthⁱ η` を明記しているが、
-存在型変数 `bⱼ` に実際の型引数 `σⱼ` を代入する時点は明記していない。
+[Appendix A.3's `S_KPush`](https://richarde.dev/papers/2016/coercible-jfp/coercible-jfp.pdf#page=53)
+uses the outer cast evidence `η : D τ̄ ∼R D τ̄′` to build the coercions required for each constructor argument.
+The lifting expression in the rule specifies `nthⁱ η` for parameters `aᵢ` of the parent data type,
+but does not say when to substitute actual type arguments `σⱼ` for existential type variables `bⱼ`.
 
-本研究では [GHC 7.10.3 の `CoreSubst.hs`](https://github.com/ghc/ghc/blob/ghc-7.10.3-release/compiler/coreSyn/CoreSubst.hs#L1387-L1397) に従い、
-`bⱼ` に nominal な反射証拠 `⟨σⱼ⟩ : σⱼ ∼N σⱼ` を対応させる。
-この対応と `aᵢ ↦ nthⁱ η` を同時に使い、構成子宣言に現れる等式の両辺と項引数の型を lifting する。
+Following [GHC 7.10.3's `CoreSubst.hs`](https://github.com/ghc/ghc/blob/ghc-7.10.3-release/compiler/coreSyn/CoreSubst.hs#L1387-L1397),
+we map `bⱼ` to nominal reflexivity evidence `⟨σⱼ⟩ : σⱼ ∼N σⱼ`.
+Use this mapping simultaneously with `aᵢ ↦ nthⁱ η` to lift both sides of equalities and the term argument types in the constructor declaration.
 
-`S_KPush` の既存の証拠 `γ` に対する前提では、構成子宣言の等式命題全体に型引数を代入する。
-図4の命題 `τ ∼κρ σ` の `κ` と `ρ` は代入で変化しない。したがって `γ` が代入後の両辺を
-role `ρ` で結ぶことに加え、両辺がそれぞれ宣言の kind `κ` を持つことを要求する。
+In the `S_KPush` premise for existing evidence `γ`, substitute type arguments into the entire equality proposition of the constructor declaration.
+Substitution leaves `κ` and `ρ` in Figure 4's `τ ∼κρ σ` unchanged. Thus in addition to requiring `γ` to relate the substituted sides
+at role `ρ`, we require both sides to have the declared kind `κ`.
 
-[付録 E.1](https://richarde.dev/papers/2016/coercible-jfp/coercible-jfp.pdf#page=57) の各規則は、文脈 `Γ` で型付けの前提を調べ、上から順に適用する。
-`phantom` の規則では、入力した証拠列全体の型付けから左右の代入を得る。
-置換対象の変数については、対応する証拠 `γᵢ` が要求された role で型付けできれば `γᵢ` を返す。
-要求が `R` でこの型付けを導けない場合、第3規則は `γᵢ` の role が `N` であることを別途要求せず、`sub γᵢ` を返す。
+Check typing premises in context `Γ` and apply the rules of [Appendix E.1](https://richarde.dev/papers/2016/coercible-jfp/coercible-jfp.pdf#page=57) in order from top to bottom.
+For the `phantom` rule obtain the left and right substitutions from typing the entire input evidence sequence.
+For a variable being replaced, if its corresponding evidence `γᵢ` can be typed at the required role, return `γᵢ`.
+When `R` is required but that typing cannot be derived, the third rule returns `sub γᵢ` without separately requiring `γᵢ` to have role `N`.
 
-例えば `D : ⋆`、`K : ∀b:⋆. b → D` とし、`K` の型引数を `D` とする。
-付録 E.1 に従って項引数の型 `b` を role `R` で持ち上げると、`sub ⟨D⟩` を得る。
-先に `b` を `D` で置き換えると、型定数の規則が適用されて `D()` を得る。
-両者とも `D ∼R D` の証拠だが、簡約後の項に現れる coercion の構文が異なる。
+For example, take `D : ⋆` and `K : ∀b:⋆. b → D`, with `D` as the type argument to `K`.
+Lifting term argument type `b` at role `R` according to Appendix E.1 yields `sub ⟨D⟩`.
+Replacing `b` with `D` first would invoke the type constant rule and yield `D()`.
+Both witness `D ∼R D`, but the coercions in the reduct differ syntactically.
 
-### 型消去後の値
+### Values after type erasure
 
-[付録 H](https://richarde.dev/papers/2016/coercible-jfp/coercible-jfp.pdf#page=78) の値の文法は
-`w ::= λx.o | K ō` である。一方、§4.5.1 は `λ • .o` を値と明記し、
-付録 H の消去規則は coercion 適用の位置に `•` を残す。
-したがって、付録 A.1 の値 `λc:φ.e` と `K γ` の消去結果 `λ • .|e|` と `K •` は、
-掲載された値の文法に含まれない。これは「値または cast 付きの値の消去結果は値である」
-という補題68の対偶と両立しない。
+The grammar of values in [Appendix H](https://richarde.dev/papers/2016/coercible-jfp/coercible-jfp.pdf#page=78) is
+`w ::= λx.o | K ō`. Yet §4.5.1 explicitly calls `λ • .o` a value,
+and the Appendix H erasure rules leave `•` at coercion application sites.
+Thus `λ • .|e|` and `K •`, the erasures of the Appendix A.1 values `λc:φ.e` and `K γ`,
+fall outside the published grammar of values. This conflicts with the contrapositive of Lemma 68:
+the erasure of a value or a cast value is a value.
 
-本研究の [型消去の定義](../../Languages/SystemFC/Erasure.lean) では、消去後の値を `w ::= λx.o | λ • .o | K •̄ ō` とする。
-`•̄` と `ō` はそれぞれ空列を許し、`•` はすべての項引数に先行する。
-この順序は `E_Iota` の照合対象と同じである。これは本研究での補正案であり、著者による訂正ではない。
+Our [definition of type erasure](../../Languages/SystemFC/Erasure.lean) uses `w ::= λx.o | λ • .o | K •̄ ō` for erased values.
+Both `•̄` and `ō` may be empty, and all `•` arguments precede all term arguments.
+This order matches the scrutinee of `E_Iota`. This is our proposed correction, not an erratum by the authors.
 
-## 証明の範囲
+## Scope of the proofs
 
-| JFP 2016 版の参照箇所 | 内容 |
+| JFP 2016 reference | Coverage |
 | --- | --- |
-| §4、付録 A・B | 構文、型付け、簡約、大域文脈の整形式性 |
-| 付録 E、補題33・定理34 | 型の中に等式の証拠を持ち上げる補題と型保存。整合性は仮定しない |
-| 付録 F.1–F.2、補題42–44 | 型族の引数を nominal で書き換えても左辺パターンとの一致が保たれることを使い、局所ダイヤモンド性と合流性を証明 |
-| 付録 F.2、定義35・36、補題45–48 | 型変数だけの文脈で、表現等価な二つの値型の先頭が一致することを証明 |
-| 付録 F.3、補題49・50、定理51 | 標準形、値型、進行性。型抽象の下でも簡約するため、文脈に型変数を許す |
-| 付録 H、定理67・69 | 型消去前後の簡約の対応 |
+| §4, Appendices A and B | Syntax, typing, reduction, global context well-formedness |
+| Appendix E, Lemma 33 and Theorem 34 | Lifting equality evidence through types and preservation, without assuming consistency |
+| Appendices F.1–F.2, Lemmas 42–44 | Local diamond property and confluence using preservation of left-hand pattern matching under nominal rewriting of type family arguments |
+| Appendix F.2, Definitions 35 and 36, Lemmas 45–48 | Representationally equivalent value types have the same head in contexts containing only type variables |
+| Appendix F.3, Lemmas 49 and 50, Theorem 51 | Canonical forms, value types and progress. Contexts allow type variables because reduction proceeds under type abstraction. |
+| Appendix H, Theorems 67 and 69 | Reduction correspondence before and after type erasure |
 
-定理51は型変数だけを含む任意の文脈を対象とする。結論は「値、cast 付きの値、または一歩簡約できる項」の三通りである。
-空文脈で評価を開始する場合の進行性は、この定理の特殊例である。
-GADT の枝で局所的に仮定した等式を大域的な整合性の主張に持ち込むことはできない。
-`S_Iota` による証拠の代入が型を保つことは定理34の証明に含まれる。
+Theorem 51 covers arbitrary contexts containing only type variables. It concludes that the term is a value, a cast value or capable of a reduction step.
+Progress for evaluation starting in the empty context is a special case.
+Equalities assumed locally in GADT branches cannot be carried into the global consistency claim.
+The proof of Theorem 34 includes preservation under substitution of evidence by `S_Iota`.
 
-## ST と STRef への適用
+## Application to ST and STRef
 
-`ST s a` と `STRef s a` の公開 role はともに `N, R` である。`Co_TyConApp` は
-`s ∼N t` と `A ∼R B` から型全体の表現等式を構成する。逆向きの `Co_Nth` には
-型構成子の制限がある（§4.2.7）。GHC 9.8.4 の [STRef](https://github.com/ghc/ghc/blob/ghc-9.8.4-release/libraries/base/GHC/STRef.hs) は `data` なので、
-この宣言を FC のデータ型として扱えば `STRef s A ∼R STRef t B` から両引数の等式を取り出せる。
-[ST](https://github.com/ghc/ghc/blob/ghc-9.8.4-release/libraries/base/GHC/ST.hs) は `newtype` なので、同じ分解規則は適用できない。
+The public roles of both `ST s a` and `STRef s a` are `N, R`. `Co_TyConApp` builds
+representational equality of the whole types from `s ∼N t` and `A ∼R B`. In the other direction `Co_Nth`
+restricts the type constructor (§4.2.7). GHC 9.8.4 declares [STRef](https://github.com/ghc/ghc/blob/ghc-9.8.4-release/libraries/base/GHC/STRef.hs) with `data`,
+so interpreting this declaration as an FC data type lets us extract both argument equalities from `STRef s A ∼R STRef t B`.
+Since [ST](https://github.com/ghc/ghc/blob/ghc-9.8.4-release/libraries/base/GHC/ST.hs) is a `newtype`, the same decomposition rule does not apply.
 
-本研究の [ST の定義](../../Languages/SystemFC/API/ST/Syntax.lean) では、拡張の型定数のうち `ST` を `newtypeHeads` に登録する。
-`Co_Nth` は `STRef` に適用でき、`ST` には適用できない。`ST` の内部表現から得る二つの射影は実行時構文に属する。
+Our [definition of ST](../../Languages/SystemFC/API/ST/Syntax.lean) registers `ST` among the extension type constants in `newtypeHeads`.
+`Co_Nth` applies to `STRef` but not `ST`. The two projections derived from the internal representation of `ST` belong to runtime syntax.
 
-論文が証明するのは基礎体系の型安全性である。API の定数と簡約規則を追加した体系では、
-標準形、ストアを含む構成の型安全性、仕様適合性、純粋性保存が別途証明の対象となる。
+The paper proves type safety for the underlying system. Once API constants and reduction rules are added,
+canonical forms, type safety for configurations with stores, specification conformance and preservation of purity require separate proofs.
 
-## 後続文献の確認範囲
+## Scope of the follow-up literature search
 
-調査では ICFP 2014 版と JFP 2016 版の被引用文献を
-OpenAlex で追跡し、著者の業績一覧、学位論文、プレプリントも検索した。
-後続文献のうち、次の三件は証明対象が異なる。
+We tracked works citing the ICFP 2014 and JFP 2016 versions
+in OpenAlex and searched authors' publication lists, dissertations and preprints.
+The following three subsequent works address different proof obligations.
 
-- [CFC（2017）](https://richarde.dev/papers/2017/partiality/partiality-extended.pdf) と [FCₘ（2019）](https://simon.peytonjones.org/assets/pdfs/higher-order-type.pdf) は型保存と進行性を扱うが、いずれも図5の型等式に role の区別がない（それぞれ付録 A.8–A.10、§4.5）。
-- [SymFC（2026）](https://arxiv.org/abs/2611.07916v2) の定理3.2は記号実行の健全性、定理4.1は埋め込み変換の型保存を述べる。定理4.2の整合性証明では公理の左辺に変数の反復を許す（付録 B）。これらは左線形 System FC の項の簡約に対する型保存・進行性の証明ではない。
+- [CFC (2017)](https://richarde.dev/papers/2017/partiality/partiality-extended.pdf) and [FCₘ (2019)](https://simon.peytonjones.org/assets/pdfs/higher-order-type.pdf) address preservation and progress, but neither distinguishes roles in the type equality of Figure 5 (Appendices A.8–A.10 and §4.5, respectively).
+- [SymFC (2026)](https://arxiv.org/abs/2611.07916v2) states soundness of symbolic execution in Theorem 3.2 and preservation for an embedding transformation in Theorem 4.1. The consistency proof of Theorem 4.2 allows repeated variables on axiom left sides (Appendix B). These are not proofs of preservation and progress for term reduction in left-linear System FC.

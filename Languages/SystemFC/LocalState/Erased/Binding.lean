@@ -1,7 +1,7 @@
 import Languages.SystemFC.LocalState.Erased.Dynamics
 
-/-! FC の同時代入が消去後の項代入になることを、型・証拠・項の
-変数数が互いに異なる分岐の下でも示す。 -/
+/-! Show that FC simultaneous substitution becomes term substitution after erasure even under
+branches with differing counts of type, evidence and term variables. -/
 namespace Languages.SystemFC.WithST.Erased
 open ETS ETS.Binding
 local notation "S" => (SystemFC.ops ⊕ₛ WithST.ops)

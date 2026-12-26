@@ -1,7 +1,8 @@
 import Languages.SystemFC.LocalState.Stack.Specialize
 
-/-! 型適用時に開いている型抽象列。`Inserted` の両文脈は第 n 変数だけが
-異なる。宣言の可視部分のうち、その変数に対応する kind を型引数と照合する。 -/
+/-! Sequence of type abstractions open at type application. The contexts of `Inserted` differ only
+at variable n. Match the corresponding kind in the visible part of the declaration against the
+type argument. -/
 namespace Languages.SystemFC.WithST
 open ETS ETS.Binding Languages.SystemFC.ST ST.Runtime Kind
 variable {g : WithPrelude source} {n k j : Nat} {Γ : Env ops n 0 0}

@@ -1,7 +1,7 @@
 import Languages.SystemFC.LocalState.Store.Stores
 
-/-! 動的宣言で可視な型変数を固定する弱化。束縛子の下では、それより
-後の変数が移動しても、終了済み位置の宣言は先頭の変数しか参照しない。 -/
+/-! Weakening fixing type variables visible in dynamic declarations. Under binders later variables
+may move, but retired location declarations refer only to the initial variables. -/
 namespace Languages.SystemFC.WithST
 open ETS ETS.Binding Languages.SystemFC.ST ST.Runtime
 local notation "S" => (SystemFC.ops ⊕ₛ WithST.ops)

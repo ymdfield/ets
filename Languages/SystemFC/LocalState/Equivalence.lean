@@ -1,12 +1,11 @@
 import Languages.SystemFC.LocalState.Observation.Replay
 
-/-! 定理2、紙面 §3.4〜3.5。観測は公開構文に代入してから行い、終了形への
-有限実行の存在だけを問う。初期値と書込み値のいずれにも収束を仮定しない。
-
-区間についての結論は `Erased.noninterference`、`Erased.replay`、`typed_replay`、
-`replace_heap`、`replay_under`、両評価の `suspended_heap`、予約番号についての
-結論は `supply_independent` を参照。型付きの区間で歩数を保つのは、指定した
-穴の内側の導出を再現する場合である。 -/
+/-! Theorem 2, paper proof §§3.4–3.5. Observe after substitution into public syntax, asking only
+whether some finite execution reaches a final form. Neither the initial nor the written term
+need converge. For segment results see `Erased.noninterference`, `Erased.replay`,
+`typed_replay`, `replace_heap`, `replay_under` and `suspended_heap` for both evaluations. For
+reserved IDs see `supply_independent`. Typed segments preserve step counts when replaying a
+derivation inside a specified hole. -/
 namespace Languages.SystemFC.WithST
 
 def Contextual (g : WithPrelude source) (A : Ty source 0) (x y : Closed) :=

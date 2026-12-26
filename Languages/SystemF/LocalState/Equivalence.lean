@@ -1,8 +1,9 @@
 import Languages.SystemF.LocalState.RegionStep
 import Languages.SystemF.LocalState.Noninterference
 
-/-! §5.1–5.2。収束の順方向には左の有限列、逆方向には右の有限列と
-左の項の大きさを使う。逆方向で左の一歩を得る根拠は定理1である。 -/
+/-! §§5.1–5.2. For forward convergence use the finite left sequence; for the converse use the
+finite right sequence and left term size. Theorem 1 supplies a left step in the converse
+direction. -/
 namespace Languages.SystemF.WithST
 open ETS ETS.Binding ETS.Fresh ST.Erased
 local notation "Done" => WithST.dyn.Converges Mode.eval
@@ -26,7 +27,8 @@ end Region
 
 open Region
 
-/-- 予約済み番号の上界を任意に変えても収束は変わらない。公開項の型には依存しない。 -/
+/-- Arbitrarily changing the upper bound on reserved IDs leaves convergence unchanged,
+independently of the public term's type. -/
 theorem supply_independent (e : Closed source) (n m : Nat) :
     Converges n (compile e) ↔ Converges m (compile e) := by
   have t : Rel Fresh.empty (compile e) (compile e) := .refl (issued.compile e)

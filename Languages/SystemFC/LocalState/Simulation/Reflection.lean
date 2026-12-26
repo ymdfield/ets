@@ -1,7 +1,7 @@
 import Languages.SystemFC.LocalState.Simulation.RegionStep
 
-/-! 左が一歩も進めないとき、要求される位置に `skip` は現れない。
-従って右の値と簡約可能性を左に反映できる。無型の行き詰まりも含めて扱う。 -/
+/-! When the left cannot step, no demanded position contains `skip`. Thus values and reducibility
+on the right reflect to the left. This also covers untyped stuck terms. -/
 namespace Languages.SystemFC.WithST.Erased
 open ETS ETS.Fresh Term
 

@@ -1,8 +1,8 @@
 import Languages.SystemF.Counterexample.Head
 import Languages.SystemF.LocalState.Operations
 
-/-! 紙面 §1 では `seq` を除く。公開操作 `modifySTRef'` があると、関数を
-適用しなくても、その関数の弱頭正規形が存在するかどうかを観測できる。 -/
+/-! §1 of the paper proof excludes `seq`. The public operation `modifySTRef'` lets us observe
+whether a function has a weak head normal form without applying it. -/
 namespace Languages.SystemF.WithST
 open ETS ETS.Binding Languages.SystemF.ST ST.Erased Local
 local notation "ι" => Signature.extendRight ST.ops
@@ -125,7 +125,7 @@ theorem fails : ¬ Converges 0 (test bot) := by
 
 end Strict
 
-/-- 定理3の現行 API への拡張は、正格更新を使う公開文脈で反証される。 -/
+/-- A public context using strict update refutes the extension of Theorem 3 to the current API. -/
 theorem not_contextualPreservation : ¬ ContextualPreservation := by
   intro h
   have t := h _ _ _ (WithFix.loop_typed _) WithFix.delayed_typed WithFix.head_equiv

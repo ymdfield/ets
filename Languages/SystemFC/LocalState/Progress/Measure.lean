@@ -1,7 +1,8 @@
 import Languages.SystemFC.LocalState.Progress.ValueHead
 
-/-! 紙面 §7.2。通常評価と実行で降りる部分木だけを数える。
-`bind` と参照操作では、部分適用の中にある第1引数も真部分項になる。 -/
+/-! Paper proof §7.2. Count only subtrees visited by ordinary evaluation and execution. For `bind`
+and reference operations the first argument inside the partial application is also a proper
+subterm. -/
 namespace Languages.SystemFC.WithST
 open ETS ETS.Binding Languages.SystemFC.ST ST.Runtime Role
 local notation "S" => (SystemFC.ops ⊕ₛ WithST.ops)

@@ -1,8 +1,8 @@
 import ExtensibleTypeSystem.Libraries.Simulation
 import Languages.SystemF.LocalState.RegionRelation
 
-/-! 通常評価と ST 実行の一歩を対応させる。左だけの局所計算は一度に
-最後まで進める。それ以外では両側で同じ根規則を一度使う。 -/
+/-! Match steps of ordinary evaluation and ST execution. Run left-only local computations to
+completion in one go. Otherwise use the same root rule once on each side. -/
 namespace Languages.SystemF.WithST.Region
 open ETS ETS.Binding ETS.Fresh ST.Erased
 local notation "ap" => Untyped.app

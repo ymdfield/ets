@@ -1,7 +1,8 @@
 import Languages.SystemFC.Syntax
 
-/-! 付録 A・B。局所文脈は三種類の変数の導入順序を保存する。
-大域宣言は名前の種類ごとの部分関数で、導出の途中では変化しない。 -/
+/-! Appendices A and B. Local contexts preserve the introduction order of all three variable
+sorts. Global declarations are partial functions per name sort and stay fixed throughout a
+derivation. -/
 namespace Languages.SystemFC
 open ETS ETS.Binding Kind Role
 variable {E : Syntax} {n u m p b c d : Nat}
@@ -48,7 +49,7 @@ def Env.localDecls : ∀ {n u m}, Env E n u m → List (LocalDecl E n)
   | _,_,_,.co Γ _ | _,_,_,.tm Γ _ => Γ.localDecls
   | _,_,_,.localDecl Γ d => d :: Γ.localDecls
 
-/-- `∀ā. ∀b̄. φ̄ ⇒ σ̄ → D ā`。結果型は全称変数と親の名前から決まる。 -/
+/-- `∀ā. ∀b̄. φ̄ ⇒ σ̄ → D ā`. Universal variables and the parent name determine the result type. -/
 structure KDecl (E : Syntax) (p b c d : Nat) where
   parent : Symbol .dataType
   params : Fin p → Kind
@@ -67,7 +68,8 @@ def KDecl.ty (s : KDecl E p b c d) : Ty E 0 :=
 
 abbrev TyConstInfo := Kind × List Role
 
-/-- 拡張の型定数はその宣言元がすべて解釈する。子は合成後の言語で読む。 -/
+/-- The declaring extension interprets all its own type constants. Interpret children in the
+composed language. -/
 class Decl (A E : Syntax) where
   get : (a : A.Op .head) → (∀ i : (A.children a).1, let q := (A.children a).2 i
     (ops ⊕ₛ E).Term q.child (V.scopes.down q (scope 0 0 0))) → TyConstInfo
@@ -81,7 +83,8 @@ instance {A B : Syntax} [a : Decl A E] [b : Decl B E] : Decl (A ⊕ₛ B) E wher
 instance : Decl (.empty V.scopes) E where
   get a := nomatch a
 
-/-- API ごとにキーと閉じた宣言内容を選ぶ。構文の非再帰引数も内容に含められる。 -/
+/-- Each API chooses keys and closed declaration payloads. Payloads may include nonrecursive
+syntax arguments. -/
 abbrev Table {K : Type} (Payload : K → Type) := ∀ k, Option (Payload k)
 
 namespace Table
@@ -117,8 +120,8 @@ def info [Decl E E] (g : Parameter E) : TyConst E → Option TyConstInfo
 def rolesAt [Decl E E] (g : Parameter E) (h : TyConst E) (rs : Fin n → Role) : Prop :=
   ∃ k rest, info g h = some (k,List.ofFn rs ++ rest)
 
-/-- `Co_Nth` は基盤と拡張のいずれの newtype にも適用できない。
-拡張が指定できるのは、自身の構文に属する型定数だけである。 -/
+/-- `Co_Nth` applies to neither base nor extension newtypes. An extension may specify only type
+constants in its own syntax. -/
 def projectable [d : Decl E E] (h : TyConst E) : Prop :=
   d.newtypeHeads.foldr (fun a rest =>
     (∀ cs, h ≠ (ops ⊕ₛ E).node (.inr a) cs) ∧ rest) (∀ j, h ≠ newTy j)
@@ -136,7 +139,8 @@ def extendMany {α : Type} {F : Nat → Type}
 def typeContext (ks : Fin p → Kind) : Env E p 0 0 :=
   Nat.zero_add p ▸ extendMany (F := fun i => Env E i 0 0) Env.ty .empty ks
 
-/-- 存在型変数を導入してから、親の引数を代入した等式と項変数を追加する。 -/
+/-- Introduce existential type variables, then add equalities and term variables with the parent
+arguments substituted. -/
 def branchEnv (Γ : Env E n u m) (s : KDecl E p b c d) (ts : Fin p → Ty E n) :
     Env E (n+b) (u+c) (m+d) :=
   let σ := substTy (joinVec (fun i => renameTy (Fin.castAdd b) (ts i)) (fun j : Fin b => tvar (j.natAdd n)))

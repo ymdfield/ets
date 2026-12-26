@@ -1,9 +1,10 @@
 import Languages.SystemFC.LocalState.Erased.Binding
 
-/-! 管理歩の停止尺度。第1成分は項適用の個数、第2成分は外側から受け取る
-重み k に対する費用。キャストには k と内側の項適用数に応じて課金する。
-関数側に渡す重みは、引数と適用結果へのキャストの複製を賄う。
-型・証拠の内容、ラムダ本体、ヒープなど評価が降りない位置は数えない。 -/
+/-! Termination measure for administrative steps. The first component counts term applications;
+the second measures cost at incoming weight k. Charge casts according to k and the inner
+application count. The function weight covers duplication of casts onto the argument and
+application result. Ignore positions not visited by evaluation, including type and evidence
+contents, lambda bodies and heaps. -/
 namespace Languages.SystemFC.WithST.Erased
 open ETS ETS.Binding
 
@@ -175,7 +176,8 @@ private theorem cost_con (k) (ts : Fin p → Ty ops n) (gs : Fin c → Co ops n 
     List.length_ofFn,List.length_ofFn]
   rfl
 
-/-- 構成子の各引数に移ったキャストの費用の総和は、外側のキャストの費用未満。 -/
+/-- The total cost of casts moved to constructor arguments is strictly less than the outer cast's
+cost. -/
 theorem cost_fields (k) (ts us : Fin p → Ty ops n) (gs hs : Fin c → Co ops n u)
     (xs ys : Fin d → Tm ops n u m) (eq : ∀ i, ∃ γ, ys i = castTm (xs i) γ) :
     Cost.Drops (cost (SystemFC.con k ts gs xs)).cast (cost (SystemFC.con k us hs ys)) := by

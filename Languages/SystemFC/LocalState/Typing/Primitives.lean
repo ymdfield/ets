@@ -1,14 +1,14 @@
 import Languages.SystemFC.LocalState.Typing.Inversion
 
-/-! 公開操作の型スキームの具体化。型引数を一つ受け取るごとに
-スキームに対する同時代入の末尾にその型を加える。 -/
+/-! Instantiate public operation type schemes. Append each type argument received to the
+simultaneous substitution for the scheme. -/
 namespace Languages.SystemFC.WithST
 open ETS ETS.Binding Languages.SystemFC.ST ST.Runtime Kind
 open Base (appInv tappInv binInj allInj substApp substConstant substAll renameAsSubst)
 variable {g : WithPrelude source} {n u m : Nat} {Γ : Env ops n u m}
   {s A B C : Ty ops n} {x y : Tm ops n u m}
 
-/-- `P` に既に反転した型引数の導出を保持する。 -/
+/-- Keep derivations of type arguments already inverted in `P`. -/
 theorem instInv {p} {σ : Fin p → Ty ops n} {T : Ty ops (p+1)} {P : Prop}
     (ty : ∀ {B}, Holds g (.has Γ x B) → B = substTy σ (all star T) ∧ P)
     (h : Holds g (.has Γ (tapp x A) B)) :

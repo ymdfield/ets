@@ -1,38 +1,38 @@
-# System F + fix における ST の型安全性と純粋性
+# Type safety and purity of ST in System F + fix
 
-対象は名前呼びの System F に一般再帰を加えた `Ffix` と、それに `ST` と `STRef` を加えた `FST` である。
-本稿では、参照を含む結果を返せることと、返した参照を使って元のヒープにアクセスできることを区別する。
-また、局所状態の隔離と、拡張前の全ての文脈同値性の保存を別の命題として扱う。
+We consider `Ffix`, call-by-name System F with general recursion, and `FST`, which adds `ST` and `STRef` to it.
+We distinguish returning a result that contains references from using a returned reference to access the original heap.
+We also distinguish isolation of local state from preservation of all pre-extension contextual equivalences.
 
-| 命題 | 紙上での証明状況 |
+| Proposition | Status of the paper proof |
 | --- | --- |
-| 型保存・進行性・領域の隔離 | §4。全ての閉じた公開項が対象 |
-| 外側のヒープに対する非干渉、`runST` の二つの消去則 | §5。任意の公開観測文脈で成立 |
-| 旧言語の文脈同値性の保存 | §6〜§8。任意の旧型と任意の公開観測文脈が対象。割当て時の継続を使って読出しを再現する |
-| 旧型を持つ拡張言語の閉項から旧項への還元 | §8.5。同じ逆翻訳から得られる別の帰結 |
+| Preservation, progress and region isolation | §4. Covers all closed public terms. |
+| Noninterference with outer heaps and two elimination laws for `runST` | §5. Holds in arbitrary public observation contexts. |
+| Preservation of contextual equivalence in the old language | §§6–8. Covers arbitrary old types and public observation contexts. Replays reads using allocation-time continuations. |
+| Reduction of closed extended-language terms of old type to old terms | §8.5. A separate consequence of the same back-translation. |
 
-本稿の証明は紙上のものである。とくに §7〜§8 の再実行による逆翻訳は、本稿で提案する構成であり、機械検証は行っていない。
+These are proofs on paper. In particular, we propose the replay-based back-translation in §§7–8 here and have not machine-checked it.
 
-## 1. 構文と型付け
+## 1. Syntax and typing
 
-`α,s,a,b` は型変数、`x` は項変数、`A,B,S` は型、`e,m,p,k,r,u` は項を表す。
-束縛変数の名前の違いを無視し、代入は捕獲を避ける。`@` は型適用、項適用と型適用は左結合である。
+`α,s,a,b` denote type variables, `x` a term variable, `A,B,S` types and `e,m,p,k,r,u` terms.
+We identify terms up to renaming of bound variables and use capture-avoiding substitution. `@` denotes type application. Term and type application associate to the left.
 
 ```text
 Ffix   A ::= α | A → B | ∀α.A
        e ::= x | λx:A.e | e u | Λα.e | e @A | fix
 
-FST    A に ST S A | STRef S A を追加
-       e に pure | bind | runST | newSTRef | readSTRef | writeSTRef を追加
+FST    Extend A with ST S A | STRef S A
+       Extend e with pure | bind | runST | newSTRef | readSTRef | writeSTRef
 
 Unit ≔ ∀α.α → α           () ≔ Λα.λx:α.x
 ΩA   ≔ fix @A (λx:A.x)
 ```
 
-型変数文脈を `Δ`、項変数の型の有限写像を `Γ` と書く。全ての型変数は kind `⋆` を持つ。
-整形式な型は、自由型変数が `Δ` に属する上記の型である。型の等しさは α 同値である。
-`ST` と `STRef` は異なる抽象型構成子で、型引数には全称型を含む任意の整形式な型を許す。
-定数の署名は次の通りである。`Ffix` の署名は先頭の一行だけである。
+Write `Δ` for the type variable context and `Γ` for the finite map from term variables to types. Every type variable has kind `⋆`.
+A type is well formed if it follows the grammar above and its free type variables belong to `Δ`. Type equality is α-equivalence.
+`ST` and `STRef` are distinct abstract type constructors. They accept any well-formed types as arguments, including universal types.
+The constant signature follows. Only the first line belongs to the signature of `Ffix`.
 
 ```text
 fix        : ∀a. (a → a) → a
@@ -44,44 +44,44 @@ readSTRef  : ∀s a. STRef s a → ST s a
 writeSTRef : ∀s a. STRef s a → a → ST s Unit
 ```
 
-`Δ;Γ ⊢ e : A` の規則を次に示す。全ての文脈と型は整形式とし、文脈への追加には新しい変数を使う。
+The rules for `Δ;Γ ⊢ e : A` follow. All contexts and types must be well formed. Extend contexts with fresh variables.
 
 ```text
 x:A ∈ Γ                             ⇒ Δ;Γ ⊢ x : A
-c:A ∈ 署名                          ⇒ Δ;Γ ⊢ c : A
+c:A ∈ signature                     ⇒ Δ;Γ ⊢ c : A
 Δ;Γ,x:A ⊢ e : B                     ⇒ Δ;Γ ⊢ λx:A.e : A → B
 Δ;Γ ⊢ e : A → B,  Δ;Γ ⊢ u : A      ⇒ Δ;Γ ⊢ e u : B
 Δ,α;Γ ⊢ e : A,  α ∉ FV(Γ)           ⇒ Δ;Γ ⊢ Λα.e : ∀α.A
 Δ;Γ ⊢ e : ∀α.A,  Δ ⊢ B : ⋆          ⇒ Δ;Γ ⊢ e @B : A[B/α]
 ```
 
-公開項には実行時の領域名・アドレス・ヒープを記述できない。参照比較、型検査演算、`seq`、`fixST`、`IO` は含めない。
-`fix` は通常の不動点演算子であり、計算の結果をその計算自身から参照する `fixST` とは異なる。
+Public terms cannot mention runtime region names, addresses or heaps. We exclude reference comparison, type inspection operations, `seq`, `fixST` and `IO`.
+`fix` is the ordinary fixed-point operator, distinct from `fixST`, which lets a computation refer to its own result.
 
-## 2. 評価
+## 2. Evaluation
 
-### 2.1 実行時の名前と判断
+### 2.1 Runtime names and judgments
 
-実行時に限り、型に剛体定数 `ρ`、項に `ℓρ` と `run[ρ,H](m)` を加える。
-`ρ` は領域名、`ℓ` は領域内の番地、`H` は番地から**未評価でもよい項**への有限写像である。
-領域名は可算無限集合から、番地は正の整数から取る。生成済みの領域名の有限集合 `N` は、内側の評価にも引き渡す。
-新しい領域名は `N` の外から選び、終了後も `N` から除かない。番地は領域内だけで新鮮ならよい。
+Only at runtime, add rigid constants `ρ` to types and `ℓρ` and `run[ρ,H](m)` to terms.
+`ρ` is a region name, `ℓ` an address within that region and `H` a finite map from addresses to **possibly unevaluated terms**.
+Region names come from a countably infinite set and addresses from the positive integers. Pass the finite set `N` of generated region names into inner evaluations as well.
+Choose fresh region names outside `N` and never remove them from `N`, even after exit. Addresses need only be fresh within their own region.
 
 ```text
-N ; e → N′ ; e′                        通常評価
-N ; H ; m ↝ρ N′ ; H′ ; m′             領域 ρ の計算の実行
+N ; e → N′ ; e′                 ordinary evaluation
+N ; H ; m ↝ρ N′ ; H′ ; m′       execution of a computation in region ρ
 ```
 
-以下では `N` を省略する。`runST` の開始規則 `RunStart` だけが `N` に名前を加える。前提に遷移がある規則はその変更を結論に引き継ぐ。
-`→*` と `↝ρ*` はそれぞれ 0 歩を含む有限回の反復である。
+We omit `N` below. Only `RunStart`, the entry rule for `runST`, adds a name to `N`. Rules with a transition premise carry its change into the conclusion.
+`→*` and `↝ρ*` denote the respective finite iterations, including zero steps.
 
-通常評価の値は `λx:A.e`、`Λα.v`（`v` は値）、`ℓρ`、定数の正しい適用列の真の接頭辞（定数単体を含む）、
-および `pure`、`bind`、`newSTRef`、`readSTRef`、`writeSTRef` の完全適用である。
-適用列は署名の先頭の全称量化に対応する型引数を全て取り、その後に順に 1、2、1、1、2 個の項引数を取る。
-`fix` と `runST` は型引数と項引数を一つずつ取った時点で根規則を適用する。
-計算の実行終了形は `pure @ρ @A u` であり、`u` は値でなくてよい。
+Ordinary values are `λx:A.e`, `Λα.v` (where `v` is a value), `ℓρ`, proper prefixes of valid constant application sequences (including bare constants),
+and full applications of `pure`, `bind`, `newSTRef`, `readSTRef` and `writeSTRef`.
+An application sequence takes all type arguments corresponding to the signature's leading universal quantifiers, then 1, 2, 1, 1 and 2 term arguments respectively.
+For `fix` and `runST`, a root rule applies once each has received one type argument and one term argument.
+The final form of execution is `pure @ρ @A u`, where `u` need not be a value.
 
-### 2.2 通常評価の規則
+### 2.2 Ordinary evaluation rules
 
 ```text
 (λx:A.e) u            → e[u/x]
@@ -92,18 +92,18 @@ run[ρ,H](pure @ρ @A u) → u
 
 e → e′                ⇒ e u → e′ u
 e → e′                ⇒ e @B → e′ @B
-e → e′                ⇒ Λα.e → Λα.e′             前提の型文脈は Δ,α
+e → e′                ⇒ Λα.e → Λα.e′             premise in type context Δ,α
 H ; m ↝ρ H′ ; m′      ⇒ run[ρ,H](m) → run[ρ,H′](m′)
 ```
 
-`run` の終了規則を `RunReturn`、実行の一歩を `run` の中で行う規則を `RunStep` と呼ぶ。
-`runST` は `p` を先に評価せず、領域を生成してから `p @ρ` を実行する。
-終了時にヒープは消えるが、結果の内部の `ρ` や `ℓρ` は消さない。
+Call the exit rule for `run` `RunReturn` and the rule performing one execution step within `run` `RunStep`.
+`runST` creates a region and then executes `p @ρ` without evaluating `p` first.
+On exit the heap disappears, but `ρ` and `ℓρ` inside the result remain.
 
-### 2.3 計算の実行規則
+### 2.3 Execution rules
 
-下の `ST` 操作の状態引数は `ρ` とする。残りの型引数は署名に従い、例えば `bind (pure u) k` は
-`bind @ρ @A @B (pure @ρ @A u) k` を表す。規則は型付けの証拠を検査しない。
+The state argument of the following `ST` operations is `ρ`. Other type arguments follow the signature. For example, `bind (pure u) k` abbreviates
+`bind @ρ @A @B (pure @ρ @A u) k`. The rules do not inspect typing evidence.
 
 ```text
 m → m′                 ⇒ H ; m ↝ρ H ; m′
@@ -117,32 +117,32 @@ H ; readSTRef ℓρ       ↝ρ H ; pure u              H(ℓ) = u
 H ; writeSTRef ℓρ u    ↝ρ H[ℓ ↦ u] ; pure ()      ℓ ∈ dom(H)
 ```
 
-両判断は以上の規則で生成される最小の関係である。例えば `x ∉ FV(m)` なら `bind (pure ΩA) (λx:A.m)` は `m` に進めるが、
-`bind Ω(ST ρ A) (λx:A.m)` は第一引数の実行を終えられない。状態の遷移と格納する項の評価を区別する。
+Both judgments are the least relations generated by the rules above. For example, if `x ∉ FV(m)`, `bind (pure ΩA) (λx:A.m)` can advance to `m`,
+but `bind Ω(ST ρ A) (λx:A.m)` cannot finish executing its first argument. State transitions are distinct from evaluation of stored terms.
 
-## 3. 観測と命題
+## 3. Observations and statements
 
-`L` は `Ffix` または `FST` とする。閉じた公開項 `e : Unit` について `e ⇓N` とは、
-`N ; e →* N′ ; v` となる `N′` と通常評価の値 `v` が存在することをいう。`⇓` は `N = ∅` の場合である。
-初期ヒープはない。`N` は使えない名前の予約だけである。観測対象は収束であり、所要歩数も番地も比較しない。
-真偽値 `∀α.α → α → α` の二つの射影は `@Unit () ΩUnit` を適用すれば区別できる。
+Let `L` be `Ffix` or `FST`. For a closed public term `e : Unit`, write `e ⇓N` if
+there exist `N′` and an ordinary value `v` such that `N ; e →* N′ ; v`. Write `⇓` for the case `N = ∅`.
+There is no initial heap. `N` merely reserves unavailable names. We observe convergence, comparing neither step counts nor addresses.
+Applying `@Unit () ΩUnit` distinguishes the two projections of Boolean type `∀α.α → α → α`.
 
-`C` は `∅;z:A ⊢ C : Unit` を満たす `L` の公開項とする。`z` の出現数は任意で、束縛子の下にも置ける。
-閉じた `e,f : A` の文脈同値性を次で定義する。
+Let `C` be a public term of `L` satisfying `∅;z:A ⊢ C : Unit`. The variable `z` may occur arbitrarily often, including under binders.
+Define contextual equivalence of closed `e,f : A` by
 
 ```text
-e ≈L f : A   ⇔   全ての C について (C[e/z] ⇓ ⇔ C[f/z] ⇓)
+e ≈L f : A   ⇔   for every C, (C[e/z] ⇓ ⇔ C[f/z] ⇓)
 ```
 
-**定理 1（型安全性と隔離）。** 閉じた公開項 `e : A` からの全ての有限実行で、結果の型と生きているヒープの整形式性は保たれる。
-到達した構成は通常評価の値か、さらに一歩進める。実行中の `ST ρ B` は実行終了形か、当該ヒープで一歩進める。
-各読出し・書込みの対象はその実行の領域の割当て済みセルであり、破棄した領域にはアクセスしない。
+**Theorem 1 (Type safety and isolation).** Every finite execution from a closed public term `e : A` preserves the result type and well-formedness of live heaps.
+The reached configuration is an ordinary value or can step. An executing `ST ρ B` is final for execution or can step with its heap.
+Every read and write targets an allocated cell in the region of that execution. No access reaches a discarded region.
 
-**定理 2（非干渉と局所計算の等式）。** 整形式な構成で、外側の実行を中断して静止項の通常評価を行う区間を取る。
-中断した各ヒープはその区間中変化しない。開始時の項・生成済み名前集合・ストア型を固定し、中断した各ヒープを
-同じストア型の任意の整形式な内容に置き換えても、通常評価の有限接頭列の集合は等しい。
-任意の閉じた公開項 `e : Unit` と任意の有限集合 `N,M` について `e ⇓N ⇔ e ⇓M`。
-さらに任意の閉じた公開項 `u,v : A` について次が成り立つ。`s,r,w` は新しい変数とする。
+**Theorem 2 (Noninterference and equations for local computations).** In a well-formed configuration, consider a segment suspending outer execution for ordinary evaluation of a quiescent term.
+Each suspended heap stays unchanged throughout the segment. Fix the starting term, set of generated names and store types. Replacing each suspended heap
+with any well-formed contents of the same store type leaves the set of finite ordinary evaluation prefixes unchanged.
+For any closed public term `e : Unit` and finite sets `N,M`, `e ⇓N ⇔ e ⇓M`.
+Furthermore, the following hold for arbitrary closed public terms `u,v : A`. Take `s,r,w` fresh.
 
 ```text
 runST @A (Λs. pure @s @A u) ≈FST u
@@ -151,28 +151,28 @@ runST @A (Λs. bind (newSTRef u) (λr:STRef s A.
                    bind (writeSTRef r v) (λw:Unit. readSTRef r))) ≈FST v
 ```
 
-**定理 3（文脈同値性の保存）。** 全ての閉じた `Ffix` の型 `A` と閉項 `e,f : A` について、
+**Theorem 3 (Preservation of contextual equivalence).** For every closed `Ffix` type `A` and closed terms `e,f : A`,
 
 ```text
 e ≈Ffix f : A   ⇒   e ≈FST f : A
 ```
 
-右辺では `ST` を使う全ての公開文脈を許す。両辺の項の埋め込みは恒等写像である。
-この命題は `ST` を使う任意の項に同じ振る舞いの `Ffix` 項が存在することを要求しない。
-§6〜§8 では、文脈を `Ffix` へ逆翻訳してこの含意を示す。逆向きの含意は、旧文脈がそのまま拡張文脈であり、
-旧構文だけの閉項には新しい規則が適用されないことから従う。
+The right side allows all public contexts using `ST`. The embedding of terms on both sides is the identity.
+This claim does not require every term using `ST` to have a behaviorally equivalent `Ffix` term.
+Sections 6–8 prove this implication by back-translating contexts into `Ffix`. The converse follows because old contexts are already extended contexts
+and no new rule applies to a closed term built solely from old syntax.
 
-**系 4（旧型での還元）。** 全ての閉じた `Ffix` 型 `A` と `FST` 閉項 `p : A` に対して、
-ある `Ffix` 閉項 `q : A` が存在し、`p ≈FST q : A` となる。
-`A` が旧型という条件は公開する型にだけ課す。`p` の内部のセルの内容型には課さない。
+**Corollary 4 (Reduction at old types).** For every closed `Ffix` type `A` and closed `FST` term `p : A`,
+there exists a closed `Ffix` term `q : A` such that `p ≈FST q : A`.
+Only the exposed type `A` must be old. This restriction does not apply to content types of cells inside `p`.
 
-## 4. 定理 1 の証明
+## 4. Proof of Theorem 1
 
-### 4.1 ストア型と実行位置
+### 4.1 Store types and execution positions
 
-実行中の `run` を項の任意の位置に置けるとすると、β 簡約でヒープごと複製できてしまう。
-そこで、導出を調べる際は、実行中の `run` を含まない項を**静止項**と呼び、
-実行位置を次の三つの文脈で記述する。静止項は `runST` やアドレスを含んでもよく、値とは限らない。
+Allowing active `run` forms anywhere in a term would let β-reduction duplicate them together with their heaps.
+When examining derivations, call a term **quiescent** if it contains no active `run`,
+and describe execution positions using the following three contexts. A quiescent term may contain `runST` or addresses and need not be a value.
 
 ```text
 E ::= □ | E u | E @B | Λα.E
@@ -180,178 +180,178 @@ K ::= □ | bind K k
 P ::= □ | readSTRef □ | writeSTRef □ u
 ```
 
-`u,k` は静止項である。`E` は通常評価を包む。`K` は計算の実行を包み、
-`P` は通常評価を要求する計算内の位置を表す。通常位置 `U` と領域 `ρ` の実行位置 `Xρ` の
-許容形を次の相互帰納的文法で定める。`b` はここでは任意の静止項であり、`K,P` の操作は `ρ` に属する。
+Here `u,k` are quiescent. `E` encloses ordinary evaluation, `K` encloses execution of a computation,
+and `P` marks a position in a computation demanding ordinary evaluation. Define admissible ordinary positions `U` and execution positions `Xρ` of region `ρ`
+by the following mutually inductive grammar. Here `b` is any quiescent term, and the operations of `K,P` belong to `ρ`.
 
 ```text
 U  ::= b | E[run[ρ,H](Xρ)]
 Xρ ::= K[P[U]]
 ```
 
-従って入れ子の実行中の構成は外側から
+Nested active configurations thus form a single chain, ordered from the outside in, as in
 
 ```text
 E₀[run[ρ₁,H₁](K₁[P₁[E₁[run[ρ₂,H₂]( … )]]])]
 ```
 
-のように一列に並ぶ。末端は静止項である。以下でこの形が遷移で保たれることも示す。
-この分解は到達可能な構成について示す不変条件であり、評価規則の前提ではない。§3 の定理 2 でいう区間は、
-`P` の穴にある `U` が静止項の時点から、その穴で通常判断だけを反復する部分を指す。内側で新たに開始する
-`run` の実行はこの通常判断に含む。有限接頭列として比較するのは穴の中の項と `N` の列である。
+The innermost term is quiescent. We also show below that transitions preserve this shape.
+This decomposition is an invariant to prove for reachable configurations, not a premise of evaluation rules. The segment in Theorem 2 of §3
+starts when `U` in the hole of `P` is quiescent and repeats only the ordinary judgment in that hole. Execution of a newly started inner
+`run` counts as part of this ordinary judgment. The finite prefixes compared are sequences of the term in the hole paired with `N`.
 
-型付けの補助情報として、次の二つを用いる。
+Typing uses two pieces of auxiliary information:
 
-* `Σ` はこの列に対応する生きた領域の列である。各要素は `(ρ,Δρ,Tρ)` で、
-  `Δρ` はその `run` の位置の型変数文脈、`Tρ` は番地から `Δρ` で整形式な内容型への有限写像である。
-* `D` は終了済みの領域ごとの記録である。空の領域も記録する。各番地には終了時の内容型 `B` とその局所文脈 `Δρ` を組にして残す。
-  `D` はヒープの内容を含まず、評価規則から参照しない。
+* `Σ` is the sequence of live regions corresponding to this chain. Each entry is `(ρ,Δρ,Tρ)`, where
+  `Δρ` is the type variable context at that `run` and `Tρ` maps addresses finitely to content types well formed in `Δρ`.
+* `D` records each retired region, including empty ones. For every address retain the pair of its content type `B` at exit and its local context `Δρ`.
+  `D` contains no heap contents and is never consulted by evaluation rules.
 
-`N` は生きた名前、終了済みの名前、初期予約名の互いに素な和集合である。
-各位置の型には、外側の生きた名前と終了済みの名前を使える。`run` の内部ではその領域自身も使える。
-各 `Tρ` は自身より内側の生きた領域名を含まない。以下、「外側」はその位置から見て有効な接頭列を指す。
+`N` is the disjoint union of live names, retired names and initially reserved names.
+Types at each position may use outer live names and retired names. Inside a `run` they may also use its own region.
+No `Tρ` contains names of live regions further inside. Below, “outer” means the prefix in scope at that position.
 
-静止項の型付けは §1 に次のアドレス規則を加えたものである。
+Typing quiescent terms extends §1 with the following address rules:
 
 ```text
-ρ が有効な Σ に属し、Tρ(ℓ) = B
-  ⇒ ℓρ : STRef ρ B                           （現在の Δ へ弱化）
+ρ belongs to the in-scope part of Σ, Tρ(ℓ) = B
+  ⇒ ℓρ : STRef ρ B                           (weakened to the current Δ)
 
 D(ρ,ℓ) = (Δρ,B),  θ : Δρ → Δ
-  ⇒ ℓρ : STRef ρ (Bθ)                        （整形式な同時型代入）
+  ⇒ ℓρ : STRef ρ (Bθ)                        (well-formed simultaneous type substitution)
 ```
 
-第二規則の `θ` は出現ごとに選び、`Bθ` 自体もその位置で整形式とする。例えば `Λα` の下で作った `α → α` 型のセルを隠した結果は、
-終了後に複製され、二つの異なる型で具体化され得る。生きたセルにはこの規則を使えない。
+Choose `θ` in the second rule separately per occurrence, requiring `Bθ` itself to be well formed there. For example, a result hiding a cell of type `α → α` created under `Λα`
+may be duplicated after exit and instantiated at two distinct types. This rule is unavailable for live cells.
 
-構成の整形式性を次のように定める。
+Define configuration well-formedness as follows.
 
-1. 最外部から各文脈の穴へ §1 の型付けをたどる。`E` の `Λα` でのみ `Δ` を拡張する。
-   実行位置の項変数文脈は常に空である。`K,P` の型付けはそれぞれの定数の適用の型付けを使う。
-2. `run[ρ,H](m) : A` の位置では、`A` はその外側で整形式であり、`ρ` は外側の有効な名前の集合に属さない。
-   ここで判定するのは生きた列の接頭列と `dom(D)` への所属であり、終了済みの記録の内容型に `ρ` が現れてもよい。
-   内部では `Σ` に `(ρ,Δ,Tρ)` を加え、`m : ST ρ A` を要求する。
-   `dom(H) = dom(Tρ)` かつ各 `H(ℓ)` はこの拡張直後の環境で型 `Tρ(ℓ)` の静止項とする。
-   全セルを一つの `Tρ` で同時に検査するので、セル間の参照が循環してもよい。
-3. 列の各 `run` は異なる名前を持ち、全てのヒープの内容項、脇の項、末端の項は静止項である。
-   `D` の各記録 `(Δρ,B)` では `FV(B) ⊆ Δρ` とし、`B` の領域名は生きた名前か終了済みの名前とする。
-   記録中の型変数は束縛して扱う。
+1. Follow typing from §1 from the outside to each context hole. Extend `Δ` only at `Λα` in `E`.
+   The term variable context at an execution position is always empty. Type `K,P` by typing applications of the respective constants.
+2. At `run[ρ,H](m) : A`, require `A` well formed outside and `ρ` absent from the names in scope outside.
+   This tests membership in a prefix of the live sequence and in `dom(D)`. Content types of retired records may mention `ρ`.
+   Inside, extend `Σ` by `(ρ,Δ,Tρ)` and require `m : ST ρ A`.
+   Require `dom(H) = dom(Tρ)` and each `H(ℓ)` to be a quiescent term of type `Tρ(ℓ)` in the environment immediately after this extension.
+   Checking all cells simultaneously against one `Tρ` permits cyclic references between cells.
+3. All `run` forms in the chain have distinct names. All heap contents, side terms and the innermost term are quiescent.
+   For each record `(Δρ,B)` of `D`, require `FV(B) ⊆ Δρ` and every region name in `B` to be live or retired.
+   Treat the type variables in records as bound.
 
-### 4.2 構造補題
+### 4.2 Structural lemmas
 
-**弱化と代入。** 生きたストア型への新しい番地の追加、外側の有効な列への新しい領域の追加、
-`D` への新しい終了済み領域の追加、型変数・項変数の文脈の拡張は既存の静止項の型付けを保つ。
-有効な領域列と `D` を共通として、次の二つが成り立つ。
+**Weakening and substitution.** Typing of existing quiescent terms is preserved by adding a fresh address to a live store type, a fresh region to the outer in-scope sequence,
+a fresh retired region to `D`, or new variables to the type and term contexts.
+With the same in-scope region sequence and `D`, the following two statements hold.
 
 ```text
 Δ;Γ,y:B ⊢ e : A,  Δ;Γ ⊢ u : B   ⇒ Δ;Γ ⊢ e[u/y] : A
 Δ;Γ ⊢ e : A,  θ : Δ → Δ′         ⇒ Δ′;Γθ ⊢ eθ : Aθ
 ```
 
-第二式では各生きた領域の `Δρ` が両文脈の共通の接頭列で、`θ` はその上で恒等とする。
-特に末端の `(Λα.v) @B` の `α` は、その外の生きたどのストア型にも自由に現れない。
+In the second formula each live region's `Δρ` is a common prefix of both contexts, and `θ` is the identity there.
+In particular, `α` in the innermost `(Λα.v) @B` is not free in any live store type outside it.
 
-証明は静止項の型付け導出に関する帰納法による。変数では代入する項の型付けを使い、定数は閉じた署名を持つ。
-両抽象では束縛変数を新しく選んで代入を延長し、適用では前提を再構成する。型適用では
-`(A[B/α])θ = (Aθ)[Bθ/α]` を束縛変数の改名後に使う。生きたアドレスの内容型は仮定で固定される。
-終了済みのアドレスでは記録からの代入と今回の代入を合成すればよい。弱化は既存の検索結果を変えない。□
+Induct on typing derivations of quiescent terms. For variables use typing of the substituted terms. Constants have closed signatures.
+For either abstraction choose a fresh bound variable and extend the substitution. For applications reconstruct the premises. At type application use
+`(A[B/α])θ = (Aθ)[Bθ/α]` after renaming bound variables. The hypotheses fix content types of live addresses.
+For retired addresses compose the substitution from the record with the current substitution. Weakening leaves existing lookups unchanged. □
 
-**領域の終了。** 最内の `ρ` を `Σ` から外し、各 `Tρ(ℓ)` を `D` に移すと、内部の静止項の型付けは保たれる。
-実際、型中の `ρ` は終了済みの名前として整形式で、`ℓρ` の導出は第二規則で恒等代入（必要なら弱化）を選べばよい。
-既に終了した内側の記録が `ρ` に言及していても、その名前は同じである。外側の従来の導出は `D` の弱化で保たれる。□
+**Region exit.** Removing the innermost `ρ` from `Σ` and moving each `Tρ(ℓ)` to `D` preserves typing of inner quiescent terms.
+Indeed, `ρ` in types remains well formed as a retired name. For `ℓρ` choose the identity substitution (weakened if necessary) in the second rule.
+Even if a previously retired inner record mentions `ρ`, the name is unchanged. Weakening `D` preserves prior outer derivations. □
 
-**文脈の再構成。** 穴の項の型が保たれれば、文脈全体の型も保たれる。`E` の項適用では関数型、型適用では全称型、
-型抽象では拡張文脈での本体の型が穴の型になる。`K` の一層では `ST ρ B` と `B → ST ρ A` から `ST ρ A` を作る。
-`P` の読書きでは `STRef ρ B` を要求し、書込みの第二引数は `B` のままである。
-各 `run` の境界では `ST ρ A` から外側の `A` に戻る。以上を内側から順に適用する。
-内側の割当ては外側のヒープと脇の項を変更せず、既存の型付けには弱化だけが必要である。□
+**Context reconstruction.** Preserving the hole's type preserves the type of the entire context. In `E` the hole type is a function type at term application, a universal type at type application,
+and the body's type in the extended context at type abstraction. One layer of `K` builds `ST ρ A` from `ST ρ B` and `B → ST ρ A`.
+Reads and writes in `P` require `STRef ρ B`; the second write argument retains type `B`.
+At each `run` boundary return from `ST ρ A` to the outer `A`. Apply these steps from the inside out.
+Inner allocation changes neither outer heaps nor side terms, so existing typing requires only weakening. □
 
-### 4.3 一歩の保存
+### 4.3 One-step preservation
 
-初期項は静止項で、`Σ,D` が空のとき整形式である。整形式な構成からの一歩の導出を調べる。
-文脈規則を上向きにたどると、§4.1 の `E,K,P` と `run` の境界だけを通る。
-`U` のうち `run` を含むものは通常の値ではない。実際、`E` が空なら先頭は `run`、抽象なら本体に帰納法を使い、
-適用なら左辺が値でないため定数の適用列にはならない。`Xρ` のうち `run` を含むものは `pure u` ではない。
-`K,P` がともに空なら直前の事実を使い、それ以外では外端が `bind` または読書きだからである。
-内側に `run` がある場合、`K` が空でなければ全体は通常の値であり、実行の一歩は第一引数に降りるしかない。`K` が空で `P` が読書きなら、
-内側の `run` を含む参照引数はアドレスではなく、そこに降りるしかない。残る `E` の外枠も、内側が値でない間は
-合同規則しか使えない。従って未終了の `run` を飛び越えて代入・格納・領域の破棄をする根規則はない。
-特に代入される引数、λ の本体、`bind` の継続は静止項である。
-根規則ごとに次を得る。
+The initial term is quiescent and well formed with empty `Σ,D`. Consider a step derivation from a well-formed configuration.
+Tracing context rules upward crosses only the `E,K,P` contexts of §4.1 and `run` boundaries.
+A `U` containing `run` is not an ordinary value: with empty `E` its head is `run`; for abstraction use induction on the body;
+for application the left side is not a value, ruling out a constant application sequence. An `Xρ` containing `run` is not `pure u`.
+If both `K,P` are empty use the preceding fact. Otherwise the outermost operation is `bind` or a read or write.
+With an inner `run` and nonempty `K`, the whole term is an ordinary value, and an execution step must descend into the first argument. If `K` is empty and `P` a read or write,
+the reference argument containing the inner `run` is not an address, so the step must descend there. For the remaining outer frames of `E`, while the inner term is not a value,
+only congruence applies. Thus no root rule can jump over an unfinished `run` to substitute, store or discard a region.
+In particular, substituted arguments, λ-bodies and `bind` continuations are quiescent.
+Consider each root rule:
 
-* 項 β、型 β は §4.2 の代入で型を保つ。`fix @A f` は `f : A → A` なので展開後も `A` である。
-  代入・複製する項は静止項である。
-* `RunStart` では `p : ∀s.ST s A`。新しい `ρ` と空の `Tρ,H` を加えると `p @ρ : ST ρ A` になる。
-  `A` は外側で整形式なので `ρ` を含まない。新しい `run` は既存の実行位置に一層だけ加わる。
-* `RunReturn` では `pure` の型から `u : A` を得る。領域の終了補題を適用すると、
-  ヒープを捨てた後も外側で `u : A` となる。`u` 自体から参照が消えるとは仮定していない。
-* `bind (pure u) k` では、ある `B` について `u : B`、`k : B → ST ρ A` なので `k u : ST ρ A`。
-* `newSTRef @ρ @B u` では `u : B`。未使用の `ℓ` に対して `Tρ` を `ℓ ↦ B` で、
-  `H` を `ℓ ↦ u` で同時に延長する。実行判断の根までの `K` は型変数を束縛しないので、
-  この `B` はちょうど `Δρ` で整形式である。既存のセルには弱化を使う。返す `ℓρ` の型は `STRef ρ B` である。
-* 読書きでは `ℓρ : STRef ρ B`。`ρ` は現在実行中なので、終了済みの規則は適用できず、`Tρ(ℓ) = B`。
-  読出しでは `H(ℓ) : B` から `pure (H(ℓ)) : ST ρ B` を得る。書込みでは新しい `u : B` で一箇所を置換し、
-  `Tρ` は変わらず `pure () : ST ρ Unit` を得る。
+* Term β-reduction and type β-reduction preserve typing by substitution (§4.2). Since `f : A → A`, unfolding `fix @A f` still gives type `A`.
+  Terms substituted or duplicated are quiescent.
+* In `RunStart`, `p : ∀s.ST s A`. Adding fresh `ρ` and empty `Tρ,H` gives `p @ρ : ST ρ A`.
+  Since `A` is well formed outside, it excludes `ρ`. The new `run` adds exactly one layer at the existing execution position.
+* In `RunReturn`, typing of `pure` gives `u : A`. The region exit lemma yields
+  `u : A` outside even after discarding the heap. We do not assume that references disappear from `u` itself.
+* For `bind (pure u) k`, some `B` gives `u : B` and `k : B → ST ρ A`, so `k u : ST ρ A`.
+* For `newSTRef @ρ @B u`, we have `u : B`. At an unused `ℓ`, extend `Tρ` with `ℓ ↦ B`
+  and `H` with `ℓ ↦ u` simultaneously. Since `K` up to the root of the execution judgment binds no type variables,
+  this `B` is well formed in precisely `Δρ`. Weaken existing cells. The returned `ℓρ` has type `STRef ρ B`.
+* For reads and writes, `ℓρ : STRef ρ B`. Since `ρ` is active, the retired rule cannot apply, so `Tρ(ℓ) = B`.
+  For a read, `H(ℓ) : B` gives `pure (H(ℓ)) : ST ρ B`. For a write, replace one entry with the new `u : B`,
+  leaving `Tρ` unchanged and obtaining `pure () : ST ρ Unit`.
 
-文脈の再構成補題によって一歩全体が型と整形式性を保つ。特に `RunStep` は内側のヒープを更新しても、
-外側の `H` に対する操作を伴わない。□
+By context reconstruction the entire step preserves typing and well-formedness. In particular, even when `RunStep` updates the inner heap,
+it performs no operation on the outer `H`. □
 
-### 4.4 進行性と隔離
+### 4.4 Progress and isolation
 
-§4.1 の任意の整形式な外側の環境と型変数文脈の下で、項変数文脈を空とし、次の二命題を同時に示す。
+Under any well-formed outer environment and type variable context of §4.1, with empty term variable context, prove the following simultaneously:
 
 ```text
-U : A                  ⇒ 通常の値、または通常の一歩がある
-Xρ : ST ρ A            ⇒ pure @ρ @A u、または対応する H で実行の一歩がある
+U : A          ⇒ an ordinary value or an ordinary step
+Xρ : ST ρ A    ⇒ pure @ρ @A u or an execution step with the corresponding H
 ```
 
-第二命題では `ρ` は当該実行位置を囲む `run` の名前である。帰納法の尺度は、項の構文木の大きさと
-判断の順位（通常評価 0、実行 1）の辞書式順序である。ヒープの内容には帰納しない。
+In the second statement `ρ` names the `run` enclosing the execution position. Induct in lexicographic order on the size of the term's syntax tree
+and the judgment rank (ordinary evaluation 0, execution 1). We do not induct on heap contents.
 
-通常評価では変数の場合はなく、λ、アドレス、定数単体は値である。型抽象は本体が進めば内側で進み、値なら全体も値である。
-`run` は真部分項の実行が進むか `pure` に達して戻れる。項適用と型適用では左辺が進めば合同規則を使う。
-左辺が値なら、型付けの逆転により、対応する抽象か、次の引数を受け取れる定数の接頭辞に限られる。
-抽象では β 規則を使う。接頭辞を一つ延長すると、値になるか、`fix` または `runST` の根規則が適用できる。
-型変数文脈が空でなくても、型変数を関数型や全称型と同一視する規則はない。
+Ordinary evaluation has no variable case. λ-abstractions, addresses and bare constants are values. A type abstraction steps inside if its body steps and is a value if its body is a value.
+For `run`, execution of the proper subterm steps or reaches `pure` and can return. For term and type applications use congruence if the left side steps.
+If the left side is a value, typing inversion leaves only the corresponding abstraction or a constant prefix accepting the next argument.
+For an abstraction apply β. Extending a prefix by one yields a value or enables a root rule for `fix` or `runST`.
+Even in a nonempty type variable context no rule identifies a type variable with a function or universal type.
 
-実行位置が静止項なら、または `K,P` がともに空なら、その項は `U` でもある。順位を下げて第一命題を使い、
-通常の一歩があれば持ち上げる。値なら型 `ST ρ A` と署名から五つの完全適用に限られる。
-残る場合、すなわち内側の `run` があり `K,P` の少なくとも一方が空でない場合には、
-文法から直接、外端は `bind`、`readSTRef`、`writeSTRef` の完全適用である。この場合は同じ項に第一命題を使わない。
+If the execution position is quiescent or both `K,P` are empty, the term is also a `U`. Lower the rank and use the first statement,
+lifting any ordinary step. If it is a value, type `ST ρ A` and the signature leave only the five full applications.
+In the remaining case, with an inner `run` and at least one of `K,P` nonempty,
+the grammar directly gives a full application of `bind`, `readSTRef` or `writeSTRef` at the outside. Here we do not apply the first statement to the same term.
 
-`pure` は終了する。`bind` の第一引数は、静止項なら空の `K,P` で、そうでなければ外端の `bind` を除いた `K` で
-`Xρ` となる。真部分項なので第二命題を使え、一歩を持ち上げるか `pure` を取り除く。
-割当てには有限な `H` の外の番地がある。読書きの参照引数は静止項か `P` の穴の `U` であり、真部分項なので
-第一命題を使える。一歩があれば持ち上げる。型 `STRef ρ B` を持つ値はアドレス `ℓσ` だけである。型構成子の単射性から `σ = ρ`。
-領域名の一意性から `ρ` は終了済みでも外側の領域でもない。生きたアドレスの規則と定義域の一致から
-`ℓ ∈ dom(H)` を得る。従って読書きの根規則が適用できる。
+`pure` finishes. The first argument of `bind` is an `Xρ`, with empty `K,P` if quiescent, and otherwise with the outermost `bind` removed from `K`.
+As it is a proper subterm, apply the second statement and either lift a step or remove `pure`.
+For allocation some address lies outside the finite `H`. The reference argument of a read or write is quiescent or a `U` in the hole of `P`. As a proper subterm it admits
+the first statement. Lift a step if present. Only an address `ℓσ` can be a value of type `STRef ρ B`. Injectivity of the type constructor gives `σ = ρ`.
+Uniqueness of region names rules out `ρ` being retired or an outer region. The live address rule and domain agreement give
+`ℓ ∈ dom(H)`. Hence the read or write root rule applies.
 
-値の各形には通常の一歩がなく、`pure` には実行の一歩がない。従って上の各場合で根規則と合同規則は競合しない。
-合同規則の前提も同じ尺度で小さくなるので、同じ帰納法から、名前と番地の選択を固定したときの一歩の一意性も従う。
-初期構成からの歩数に関する帰納法で §4.3 を反復し、各到達点に進行性を適用すると定理 1 を得る。□
+No value form admits an ordinary step, and `pure` admits no execution step. Thus root and congruence rules never compete in these cases.
+Since congruence premises also decrease the same measure, the same induction yields step uniqueness once name and address choices are fixed.
+Iterate §4.3 by induction on the step count from the initial configuration and apply progress at every reached configuration to obtain Theorem 1. □
 
-## 5. 定理 2 の証明
+## 5. Proof of Theorem 2
 
-### 5.1 外側のヒープと名前
+### 5.1 Outer heaps and names
 
-静止項の通常評価を始めてから、その通常評価の外側の規則に制御が戻るまでを考える。
-通常判断は外側の `H` を引数に取らない。`run` を開く唯一の規則は空ヒープから始まり、
-`RunStep` が渡すのはその `run` のヒープだけである。実行判断で通常の一歩を使う三つの規則は、いずれも
-呼出し側の `H` をそのまま返す。従って同じ項と同じ予約名からなら、外側のヒープを別の整形式な内容に取り替えても、
-通常評価の任意の有限な導出を一歩ずつそのまま再現でき、外側のヒープは各々の初期内容を保つ。
-戻った後に外側の計算が改めてそのヒープを読む場合は、この主張に含めない。
+Consider the interval from the start of ordinary evaluation of a quiescent term until control returns to a rule outside that evaluation.
+The ordinary judgment takes no outer `H` argument. The sole rule opening a `run` starts with an empty heap,
+and `RunStep` passes only that `run`'s heap. All three execution rules using an ordinary step
+return the caller's `H` unchanged. Thus, given the same term and reserved names, even after replacing outer heap contents with other well-formed contents,
+we can replay any finite ordinary evaluation derivation step for step. Each outer heap retains its respective initial contents.
+The claim does not cover a later read by the outer computation after control returns.
 
-予約名が異なる場合は、二実行で実際に生成した名前の間に部分全単射を保つ。公開項からは空の対応で始める。
-一方が生成するとき、他方では予約済み・生成済みでない名前を選び、対応を延長する。
-領域ごとに番地にも同じ操作を行う。その他の規則は一貫した改名と可換である。
-特に代入は改名と可換で、ヒープ検索と上書きは対応する番地で同じ項を改名したものを扱う。
-終了した領域の対応も残す。よって有限導出に関する帰納法で値への到達を両方向に移せる。これで `⇓N ⇔ ⇓M` を得る。□
+For different reserved names, maintain a partial bijection between the names actually generated in the two executions. Start with an empty correspondence for public terms.
+When one side generates a name, choose a name neither reserved nor generated on the other side and extend the correspondence.
+Do the same for addresses within each region. All other rules commute with consistent renaming.
+In particular, substitution commutes with renaming, and heap lookup and overwrite at corresponding addresses operate on renamed copies of the same term.
+Retain correspondences for retired regions too. Induction on finite derivations therefore transfers arrival at a value both ways, giving `⇓N ⇔ ⇓M`. □
 
-### 5.2 文脈内での局所計算の消去
+### 5.2 Eliminating local computations in contexts
 
-§3 の二つの左辺をそれぞれ `R`、対応する右辺を `q` と書く。どちらも、通常評価が `R` を要求した時点から、
-`q` 自体を評価せずに `q` に戻る有限列を持つ。第一式は開始、型 β、終了の 3 歩である。
-第二式の開始と型 β の後の実行は、`k ≔ λr:STRef ρ A. bind (writeSTRef r v) (λw:Unit. readSTRef r)` として次の通りである。
+For each equation in §3 write `R` for its left side and `q` for the corresponding right side. From the moment ordinary evaluation demands `R`,
+each has a finite sequence returning to `q` without evaluating `q` itself. The first equation takes 3 steps: entry, type β and exit.
+For the second equation, after entry and type β, let `k ≔ λr:STRef ρ A. bind (writeSTRef r v) (λw:Unit. readSTRef r)`. Execution proceeds as follows:
 
 ```text
 ∅       ; bind (newSTRef u) k
@@ -364,64 +364,64 @@ Xρ : ST ρ A            ⇒ pure @ρ @A u、または対応する H で実行�
 ↝ρ {ℓ↦v} ; pure v
 ```
 
-終了すると `v` が残る。両列とも新しい名前は結果に現れない。§4.4 の場合分けは、名前・番地の選択を除き
-次の評価位置と根規則が一意であることも示す。従って上の列の途中から別の計算に移ることはない。
+Exit leaves `v`. In neither sequence does the fresh name appear in the result. The cases of §4.4 also establish uniqueness, up to name and address choices,
+of the next evaluation position and root rule. Thus neither sequence can switch to another computation partway through.
 
-任意の `C` の `z` を型 `A` の新しい印 `•` で置き換える。印は値でなく、通常評価の根規則を一つだけ
-`• → q` とする。この補助体系にも §4 の証明が適用できる。印は静止項で代入の影響を受けず、
-`q` は同じ閉じた型の公開項なので一歩で型と許容形を保ち、値の分類は変わらない。
-従って名前と番地を固定すると `C[•/z]` の実行は値で終わるか無限に続く。
+Replace `z` in arbitrary `C` with a fresh marker `•` of type `A`. The marker is not a value and has just one ordinary root rule,
+`• → q`. The proof of §4 applies to this auxiliary system too. The marker is quiescent and unaffected by substitution.
+Since `q` is a public term of the same closed type, the step preserves typing and admissible shape. The classification of values is unchanged.
+Thus once names and addresses are fixed, execution of `C[•/z]` ends in a value or continues forever.
 
-項と全ヒープ中の印を一斉に `R` または `q` に置き換える。両項は閉じているので、この置換は項代入・
-型代入と可換である。値の構文に関する帰納法で、印を含む値は両置換で値のままである。実際、印自体は
-値ではなく、λ の本体と定数の項引数には値の条件がなく、型抽象では本体に帰納法を使える。
-従って印以外の根規則は、型 β の値の条件、ヒープの検索・更新も含め、両置換で一歩に写る。
-印の根規則は `R` 側で上の非空の有限列、`q` 側で 0 歩に写る。各列は §2 の合同規則で元の位置まで
-持ち上げられる。`R` 側の余分な名前は結果にも外側のヒープにも残らないので、その名前を予約したまま
-§5.1 の対応を延長すればよい。
+Simultaneously replace markers throughout the term and all heaps by `R` or by `q`. Since both are closed, replacement commutes with term
+and type substitution. By induction on value syntax, values containing markers remain values under either replacement. Indeed, the marker itself is
+not a value, λ-bodies and term arguments to constants need not be values, and type abstractions admit induction on their bodies.
+Thus each non-marker root rule maps to one step under either replacement, including the value condition on type β and heap lookups and updates.
+The marker root rule maps to the nonempty finite sequence above on the `R` side and to 0 steps on the `q` side. Lift each sequence to the original position
+by congruence (§2). Extra names on the `R` side remain neither in the result nor in the outer heaps, so keep them reserved
+and extend the correspondence of §5.1.
 
-有限の収束列は従って両置換で収束列になる。無限列で印の根規則だけが続く末尾は存在しない。
-その一歩ごとに全ヒープを含む構成中の印の総数が一つ減るからである。従って無限列は両置換で無限列になる。
-§4.4 の一意性と §5.1 の改名により、無限列を持つ閉じた公開項に値への有限列はない。
+Thus finite converging sequences converge under both replacements. No infinite sequence can have a tail consisting solely of marker root steps:
+each such step decreases the total number of markers in the configuration, including all heaps, by one. Hence infinite sequences remain infinite under both replacements.
+By uniqueness (§4.4) and renaming (§5.1), a closed public term with an infinite sequence has no finite sequence to a value.
 
-従って `C[R/z] ⇓ ⇔ C[•/z] ⇓ ⇔ C[q/z] ⇓`。文脈による計算の破棄・複製、遅延したヒープ内容への格納を含めて定理 2 が従う。□
+Thus `C[R/z] ⇓ ⇔ C[•/z] ⇓ ⇔ C[q/z] ⇓`. Theorem 2 follows even when the context discards or duplicates the computation or stores it unevaluated in a heap. □
 
-## 6. 定理 3 の証明方針と逆翻訳
+## 6. Proof strategy for Theorem 3 and back-translation
 
-閉じた公開項 `p : Unit` に対する `p ⇓ ⇔ pᵇ ⇓` と、旧型・旧項上で恒等な型付き翻訳 `ᵇ` を示す。
-課題は `newSTRef @s @b` の `b` が型変数でもよいことである。実行中に現れた型が有限個でも、
-`Λb` の下で `b` と特定の型との等しさは使えない。
+We give a typed translation `ᵇ` that is the identity on old types and terms and show `p ⇓ ⇔ pᵇ ⇓` for closed public `p : Unit`.
+The difficulty is that `b` in `newSTRef @s @b` may itself be a type variable. Even if only finitely many types arise in execution,
+under `Λb` we cannot use an equality between `b` and a particular type.
 
-そこで読出しに必要な項を、**そのセルを割り当てた直後から書込みまでを再実行して**受け取る。
-同じ割当ての中で読出し用と書込み用の関数を作れば、両者は同じ `b` を共有する。
-ただし書込みに使う参照自体が別のセルから読み出された場合、単に割当て直後に戻るだけでは、
-その参照に今回の探索の印が残るとは限らない。§7 は参照の通り得る経路を有限個列挙し、
-§8 はその中に必ず成功する経路があることを示す。
+Instead we obtain the term needed for a read by **replaying execution from just after allocation of that cell up to the write**.
+Creating the read and write functions within the same allocation lets them share the same `b`.
+However, when the reference used to write was itself read from another cell, merely returning to just after allocation
+does not ensure that this reference carries the current search mark. Section 7 enumerates finitely many paths the reference can take;
+§8 shows that at least one must succeed.
 
-### 6.1 型消去と評価
+### 6.1 Type erasure and evaluation
 
-項の型注釈、`Λ` と `@` を消す。定数の実行に必要な項引数の個数は変えず、アドレスの所有者と
-`run` の領域名は残す。消去後は §2 から型に関する規則と型引数を除いた名前呼びの評価を使う。
-例えば `runST p` は `run[ρ,∅](p)` に進む。消去後の項を `|e|` と書く。ヒープには各内容項の消去を施す。
-消去後の値は λ、アドレス、項引数が所定数未満の定数、または §2.1 の五操作の完全適用である。
-型引数の消去に伴い `pure` 等には領域添字を残さない。読書きのアドレスには実行中の領域との一致を要求する。
+Erase type annotations on terms, `Λ` and `@`. Keep the number of term arguments required to execute constants and retain address owners
+and region names of `run`. After erasure use the call-by-name evaluation of §2 with type rules and type arguments removed.
+For example, `runST p` steps to `run[ρ,∅](p)`. Write `|e|` for the erased term. Erase each content term in a heap.
+Erased values are λ-abstractions, addresses, constants with fewer than the required term arguments, or full applications of the five operations in §2.1.
+Erasing type arguments leaves no region index on `pure` and similar operations. Read and write addresses must match the active region.
 
-型付きの各一歩は、型 β なら消去後の 0 歩、他の根規則なら 1 歩に写る。
-これは `|e[B/α]| = |e|`、`|e[u/x]| = |e|[|u|/x]` と合同規則に関する帰納法による。
-値は値に写る。型 β だけの列では、全てのヒープも含めて項の中の型抽象・型適用の節点数が減るので有限である。
-名前と番地を固定すると、消去後の一歩も高々一つである。通常評価では関数位置が進む場合と λ、`fix`、
-`runST` の根規則は排他的で、`run` の終了形には実行の一歩がない。実行では五操作に通常の一歩がなく、
-`bind` の第一引数が `pure` のとき、また読書きの対象がアドレスのとき、それらの引数は進まない。
-残る合同規則には §4.4 と同じ尺度の帰納法を使う。
-従って閉じた公開項では、定理 1 が与える値への列または無限列が、消去後にもそれぞれ値への列または無限列になり、
-他方の結果と両立しない。これは旧言語にも適用できる。消去後の実行を調べる際には、このように得た列を選ぶ。
-特に各読書きの対象の所有者と、生きた領域と終了済みの領域の区別は定理 1 から引き継がれる。
-ここで消去後に許す観測は、型付き公開文脈から来たものに限る。
+Each typed step maps to 0 erased steps for type β and 1 step for every other root rule.
+This follows from `|e[B/α]| = |e|`, `|e[u/x]| = |e|[|u|/x]` and induction on congruence rules.
+Values map to values. A sequence of type β-steps alone is finite because each decreases the total number of type abstraction and application nodes in the term, including all heaps.
+With names and addresses fixed there is also at most one erased step. In ordinary evaluation, stepping in function position excludes root rules for λ, `fix`
+and `runST`, and the final form inside `run` admits no execution step. In execution the five operations admit no ordinary step.
+When the first argument to `bind` is `pure` or a read or write targets an address, those arguments do not step.
+For the remaining congruence rules induct on the same measure as in §4.4.
+Thus for closed public terms, the sequence to a value or infinite sequence given by Theorem 1 remains respectively a sequence to a value or an infinite sequence after erasure,
+ruling out the other outcome. This also applies to the old language. When examining erased execution we choose a sequence obtained in this way.
+In particular, ownership of each read and write target and the distinction between live and retired regions carry over from Theorem 1.
+Here we allow only observations arising from typed public contexts after erasure.
 
-### 6.2 参照を二つの操作で表す
+### 6.2 Representing references by two operations
 
-次は全て `Ffix` の型の略記である。`X × Y ≔ ∀r.(X → Y → r) → r` とし、
-`⟨x,y⟩ ≔ Λr.λf:X → Y → r.f x y` とする。`d` は継続を適用した結果の型である。
+The following are abbreviations for `Ffix` types. Set `X × Y ≔ ∀r.(X → Y → r) → r` and
+`⟨x,y⟩ ≔ Λr.λf:X → Y → r.f x y`. The type `d` is the result type of applying a continuation.
 
 ```text
 Ref(d,b)   ≔ ((b → d) → d) × (b → d → d)
@@ -430,10 +430,10 @@ Act(d,b)   ≔ Alloc(d) → (b → d) → d
 Handler    ≔ ∀a. (∀d. Act(d,a)) → a
 ```
 
-`Ref` の第一成分は読み出した項を継続に渡し、第二成分は書き込んだ後に続きの計算を実行する。
-`ST S B` を `Act(Sᵇ,Bᵇ)`、`STRef S B` を `Ref(Sᵇ,Bᵇ)` に写す翻訳を `ᵇ` とする。
-その他の型と旧構文はそのまま再帰的に写す。`h : Handler` は §7 で定義する閉じた旧項である。定数を次で置き換える。
-`π₁,π₂` は積の射影である。
+The first component of `Ref` passes the term read to a continuation. The second executes the remaining computation after writing.
+Let `ᵇ` translate `ST S B` to `Act(Sᵇ,Bᵇ)` and `STRef S B` to `Ref(Sᵇ,Bᵇ)`.
+Translate other types and old syntax recursively, preserving their structure. `h : Handler` is a closed old term defined in §7. Replace constants as follows:
+`π₁,π₂` are product projections.
 
 ```text
 pureᵇ       ≔ Λs a.λx.   λl k. k x
@@ -444,81 +444,81 @@ writeSTRefᵇ ≔ Λs a.λr x. λl k. (π₂ r) x (k ())
 runSTᵇ      ≔ h
 ```
 
-各 λ の型注釈は署名を翻訳した型の対応する引数型とする。`l : Alloc(s)` として各本体の型 `s` を確認する。
-`pure` では `k : a → s`、`x : a`。`bind` では `k : b → s`、`f x : Act(s,b)` なので、
-`λx.f x l k : a → s` を `m l` に渡せる。割当てでは `l @a x : (Ref(s,a) → s) → s` である。
-読書きでは `r : Ref(s,a)` の第一射影に `k : a → s` を、第二射影に `x : a` と `k () : s` を渡す。
-`runST` の署名の翻訳は `Handler` であり、§7.4 で `h` の型を示す。
+Annotate each λ with the corresponding argument type of the translated signature. Given `l : Alloc(s)`, check that each body has type `s`.
+For `pure`, `k : a → s` and `x : a`. For `bind`, `k : b → s` and `f x : Act(s,b)`, so
+`λx.f x l k : a → s` can be passed to `m l`. For allocation, `l @a x : (Ref(s,a) → s) → s`.
+For reads and writes, pass `k : a → s` to the first projection of `r : Ref(s,a)` and `x : a` and `k () : s` to its second projection.
+The translated signature of `runST` is `Handler`. Section 7.4 establishes the type of `h`.
 
-**翻訳補題。** `Δ;Γ ⊢ e : A` なら旧言語で `Δ;Γᵇ ⊢ eᵇ : Aᵇ`。また、
-`(e[u/x])ᵇ = eᵇ[uᵇ/x]` で、旧構文だけからなる型と項では翻訳は恒等である。
-実際、`(A[B/α])ᵇ = Aᵇ[Bᵇ/α]` は型の構造帰納法で従う。`ST,STRef` の場合も略記中の束縛変数を
-新しく取れば両引数の帰納仮定を代入できる。同様に `FV(Aᵇ) = FV(A)` である。型付けの帰納法では
-変数は `Γᵇ` の定義、定数は上の計算、型抽象は自由変数の等式、型適用は型代入の等式を使い、
-項の抽象・適用は翻訳した前提に同じ規則を適用する。項代入との可換性は、定数の訳が閉じており、
-変数はそのままで、両抽象では束縛変数を改名できることから構造帰納法で従う。恒等性は旧構文の各節の定義による。□
+**Translation lemma.** If `Δ;Γ ⊢ e : A`, then `Δ;Γᵇ ⊢ eᵇ : Aᵇ` in the old language. Moreover,
+`(e[u/x])ᵇ = eᵇ[uᵇ/x]`, and translation is the identity on types and terms built entirely from old syntax.
+Indeed, `(A[B/α])ᵇ = Aᵇ[Bᵇ/α]` follows by structural induction on types. Even for `ST,STRef`, choosing fresh binders in the abbreviations
+lets us substitute the induction hypotheses for both arguments. Similarly `FV(Aᵇ) = FV(A)`. In the induction on typing,
+use the definition of `Γᵇ` for variables, the computations above for constants, free variable equality for type abstraction and type substitution equality for type application.
+For term abstraction and application apply the same rule to the translated premises. Commutation with term substitution follows by structural induction since translations of constants are closed,
+variables remain unchanged and binders can be renamed in both abstractions. Identity follows by definition of each old syntax clause. □
 
-## 7. `Ffix` での実行関数 `h`
+## 7. The execution function `h` in `Ffix`
 
-### 7.1 履歴と探索の指定
+### 7.1 History and search specification
 
-以下の定義は `Ffix` の項の略記である。多項積は一つの除去関数を取る。和の第 `i` 分岐のフィールドを
-`Xᵢ₁,…,Xᵢₖ` とし、`Cᵢ(r) = Xᵢ₁ → … → Xᵢₖ → r` と書く。引数がなければ `Cᵢ(r) = r` である。
+The following definitions abbreviate `Ffix` terms. An n-ary product takes one eliminator. For fields
+`Xᵢ₁,…,Xᵢₖ` of alternative `i` of a sum, write `Cᵢ(r) = Xᵢ₁ → … → Xᵢₖ → r`. With no arguments, `Cᵢ(r) = r`.
 
 ```text
 X₁ × … × Xₖ   ≔ ∀r.(X₁ → … → Xₖ → r) → r        (x₁,…,xₖ) ≔ Λr.λc.c x₁ … xₖ
-有限和          ≔ ∀r.C₁(r) → … → Cₘ(r) → r        injᵢ(x₁,…,xₖ) ≔ Λr.λc₁ … cₘ.cᵢ x₁ … xₖ
+Finite sum     ≔ ∀r.C₁(r) → … → Cₘ(r) → r        injᵢ(x₁,…,xₖ) ≔ Λr.λc₁ … cₘ.cᵢ x₁ … xₖ
 Option X       ≔ None | Some(X)
 N₀             ≔ ∀r.(r → r) → r → r              0 ≔ Λr.λc z.z    succ n ≔ Λr.λc z.c (n @r c z)
 List X         ≔ ∀r.(X → r → r) → r → r          [] ≔ Λr.λc z.z   x::xs ≔ Λr.λc z.c x (xs @r c z)
 ```
 
-各 λ の注釈は左欄の型に従う。除去は結果型への型適用と分岐関数への項適用で行う。例えば積の第 `i` 射影は
-`p @Xᵢ (λx₁ … xₖ.xᵢ)` である。真偽値は引数のない二分岐の和で、条件分岐は選んだ枝だけを評価する。
-明示した `let x = v in e` は `v : X` に対する `(λx:X.e) v` である。`≔` で名付けた関数は
-左辺の引数を順に抽象し、使用箇所にその式を直接代入する。積や和のパターンを引数とするときは、
-一変数で受け取って本体で除去する。全ての略記の展開で束縛変数を新しく取る。
+Each λ takes its annotation from the type on the left. Eliminate by type application to the result type and term application to branch functions. For instance, projection `i` of a product is
+`p @Xᵢ (λx₁ … xₖ.xᵢ)`. Booleans are a two-way sum with no arguments. A conditional evaluates only the selected branch.
+An explicit `let x = v in e` means `(λx:X.e) v` for `v : X`. For a function named by `≔`,
+abstract the arguments on the left in order and substitute the expression directly at use sites. For a product or sum pattern argument,
+receive a single variable and eliminate it in the body. Use fresh bound variables when expanding all abbreviations.
 
-一つの `runST` の割当て・書込み・読出しだけに 1 から順に番号を振る。内側の `runST` は別に数える。
-割当ての番号をそのまま番地とする。履歴 `L : Log` は次の記号のリストで、内容項を含まない。
+Within a `runST`, number only allocations, writes and reads consecutively from 1. Count inner `runST` computations separately.
+Use the allocation number itself as the address. The history `L : Log` lists the following symbols and contains no content terms:
 
 ```text
-A(i)   時点 i に番地 i を割り当てる
-W(i)   番地 i に書き込む
-R(i)   番地 i から読み出す
+A(i)   allocate address i at time i
+W(i)   write to address i
+R(i)   read from address i
 ```
 
-`L[r] = R(i)` に対し `src(L,r)` は `r` より前の最後の `A(i)` または `W(i)` の位置とする。
-整形式な履歴とは各 `A(i)` が位置 `i` にあり、各 `W(i),R(i)` より前に `A(i)` がある列をいう。
-このとき `src` は必ず存在する。`L≤j` は最初の `j` 件（`j` が長さを超えれば全体）である。
+For `L[r] = R(i)`, let `src(L,r)` be the position of the last `A(i)` or `W(i)` before `r`.
+A history is well formed if each `A(i)` occurs at position `i` and every `W(i)` or `R(i)` is preceded by `A(i)`.
+Then `src` always exists. Write `L≤j` for the first `j` entries (the whole history if `j` exceeds its length).
 
-`L[t]` が番地 `i` の読出しまたは書込みのとき、探索は `i` の割当て直後からその操作の直前までを再現する。
-**経路候補** `P : Plan` は次を満たす組の列である。空列も含める。
+When `L[t]` reads or writes address `i`, the search replays execution from just after allocation of `i` until just before that operation.
+A **candidate path** `P : Plan` is a sequence of pairs satisfying the following conditions. The empty sequence is allowed.
 
 ```text
 i < w₁ < r₁ < … < wₘ < rₘ < t
-L[rⱼ] は読出し、  src(L,rⱼ) = wⱼ
+L[rⱼ] is a read,  src(L,rⱼ) = wⱼ
 ```
 
-組 `(w,r)` は「`w` で格納する項を `r` の読出しへ直接渡す」という指定である。
-`Plan = List (N₀ × N₀)`。候補列 `plans(L,i,t)` は `i+1,…,t−1` の部分列を全て作り、
-偶数長のものを先頭から二個ずつ組にして条件で絞る。部分列は右畳込みで、各番号を付ける場合と付けない場合を併合する。
-`src` は履歴の接頭列を左から走査して該当位置を更新する。これらは自然数の反復とリストの畳込みだけで書ける。
-`src` は指定位置が読出しでない場合や検索に失敗した場合には 0 とする。部分列の生成は空列で `[[]]` を返し、先頭を除いた列の各部分列に対して
-先頭を付けないものと付けるものを順に作る。任意の部分列は先頭を含むか否かでこの二つのいずれかなので、
-長さに関する帰納法で全てを列挙する。隣接二個ずつの組への変換とその逆は偶数長の列上で互いに逆だから、
-絞込み後には上の条件を満たす全候補が残る。空の候補も必ず残る。
+A pair `(w,r)` directs the term stored at `w` straight to the read at `r`.
+Set `Plan = List (N₀ × N₀)`. To obtain the candidate list `plans(L,i,t)`, generate all subsequences of `i+1,…,t−1`,
+group adjacent elements of each even-length subsequence into pairs from the front and filter by the conditions. A right fold combines cases including and excluding each number.
+To compute `src`, scan a history prefix from the left, updating the matching position. All these operations need only natural number iteration and list folds.
+Set `src` to 0 for a non-read position or failed lookup. Subsequence generation returns `[[]]` on the empty sequence. For each subsequence of the tail,
+produce first the version without the head and then the one with it. Every subsequence belongs to one of these cases according to whether it includes the head,
+so induction on length proves exhaustive enumeration. Pairing adjacent entries and unpairing are mutual inverses on even-length sequences.
+Thus filtering retains all candidates satisfying the conditions above. In particular the empty candidate always remains.
 
-**有限データの計算。** 後の証明では、候補列を畳み込む際に後続の探索やセル内容を先に評価しないことが必要になる。
-ここで型消去後の `Ffix` の有限頭部簡約を `↠` とし、有限データの表現を次で定める。
-`p ⊩ d` は、閉じた項 `p` がメタ言語のデータ `d` を表すことをいう。次の各条件は任意の閉じた項
-`c,z,c₁,…` について要求する。矢印の右辺は**その項に到達した時点**で止め、値を要求しない。
+**Computing with finite data.** The proof below requires that folding over candidates not evaluate later searches or cell contents prematurely.
+Write `↠` for finite head reduction in erased `Ffix` and define representations of finite data as follows.
+`p ⊩ d` means that the closed term `p` represents the metalanguage datum `d`. Require each of the following conditions for arbitrary closed terms
+`c,z,c₁,…`. Stop **as soon as the term on the right is reached**, without requiring a value.
 
 ```text
-積                 p c ↠ c x₁ … xₖ                  各 xⱼ ⊩ dⱼ
-第 i 選択肢の和    p c₁ … cₖ ↠ cᵢ x₁ … xₗ          各 xⱼ ⊩ dⱼ
-自然数             p c z ∈ I(n,c,z)
-リスト             p c z ∈ B(ds,c,z)
+Product            p c ↠ c x₁ … xₖ                  each xⱼ ⊩ dⱼ
+Sum, alternative i p c₁ … cₖ ↠ cᵢ x₁ … xₗ          each xⱼ ⊩ dⱼ
+Natural number     p c z ∈ I(n,c,z)
+List               p c z ∈ B(ds,c,z)
 
 I(0,c,z)       = {p | p ↠ z}
 I(n+1,c,z)     = {p | p ↠ c q, q ∈ I(n,c,z)}
@@ -526,38 +526,38 @@ B([],c,z)      = {p | p ↠ z}
 B(d::ds,c,z)   = {p | p ↠ c x q, x ⊩ d, q ∈ B(ds,c,z)}
 ```
 
-右辺の `xⱼ,x,q` は存在量化する。各関係は有限頭部簡約に沿って逆向きに閉じる。
-例えば `p ↠ q` なら `p c z ↠ q c z` だからである。Church 構成子の β により、表現から作った積、和、
-零、後者、空列、先頭追加は上の条件を満たす。畳込みの基底 `z` が空列の答えを表し、`c x q` が
-要素と残りの答えの表現からその一段分の答えを表すなら、`B` の定義と逆向き閉性により、長さの帰納法で
-畳込みは列全体の答えを表す。`I` の場合も零と後者について同じ二段の推論を使う。
+Existentially quantify `xⱼ,x,q` on the right. Each relation is closed backward under finite head reduction.
+For example, `p ↠ q` implies `p c z ↠ q c z`. By β-reduction of Church constructors, products, sums,
+zero, successor, nil and cons built from representations satisfy the conditions above. Suppose the fold base `z` represents the answer for the empty list and `c x q`
+represents one step's answer given representations of an element and the remaining answer. Then by the definition of `B` and backward closure, induction on length shows
+that the fold represents the answer for the entire list. For `I` use the same two steps of reasoning for zero and successor.
 
-具体的な反復と畳込みを次に示す。各走査の状態は上の有限データ型であり、その型を `r` に代入する。
-各行の不変条件は基底と一要素分の更新から従うので、上の推論で結果の表現を得る。
+Here are the concrete iterations and folds. Each scan uses one of the finite data types above for its state, instantiating `r` with that type.
+Each invariant follows from the base and single-element update, so the preceding argument gives a representation of the result.
 
-* 自然数 `n` で `(0,0)` に `(u,v) ↦ (v,v+1)` を反復すると `(max(n−1,0),n)` を得る。
-  この結果の第一射影を `pred n` とする。`x` に `pred` を `y` 回反復すれば `max(x−y,0)` となる。
-  零判定は初期値を真、更新を定数の偽とする。
-  よって `x ≤ y` と両向きの比較による等号が得られる。
-* 連結は右列を基底に左列を先頭追加で右畳込みする。反転は空列を基底に右から各要素を末尾に連結する。
-  反転後の右畳込みが元の左走査である。先頭と残りの分解は `([],None)` を基底に
-  `x,(ys,_) ↦ (x::ys, Some (x,ys))` と右畳込みした第二射影である。第一射影は処理済みの接尾列に等しい。
-* 左走査に 0 から一ずつ増すカウンタを持たせると、各更新時に位置番号を得る。最終値が長さである。
-  条件を満たす要素だけ末尾に追加すれば順序を保つ絞込みになり、位置 `≤ j` なら `L≤j` を得る。
-  `src(L,r)` はまず位置 `r` の読出し先を `Option N₀` に取り、該当する番地の格納が位置 `r` 未満で現れるたびに
-  答えをその位置で上書きする。初期値 0 から、処理済み部分における最後の該当位置を保つ。
-* `t` 回の反復で `1,…,t` を作って `i < j < t` で絞る。部分列の生成の各段は、各 `ys` を
-  `[ys,x::ys]` に置き換えて連結する右畳込みである。隣接組への変換は左から `([],None)` で始め、
-  未処理の番号がなければ今の番号を保持し、あれば両者を順に組にして末尾に加え、保持を解く。
-  最後に番号が残る場合だけ奇数長である。各組の条件の論理積は真を基底に右畳込みする。
+* Iterating `(u,v) ↦ (v,v+1)` from `(0,0)` with natural number `n` gives `(max(n−1,0),n)`.
+  Define `pred n` as its first projection. Iterating `pred` on `x` a total of `y` times gives `max(x−y,0)`.
+  For the zero test start at true and update with constant false.
+  This gives `x ≤ y` and, by comparing in both directions, equality.
+* For concatenation, right-fold cons over the left list with the right list as base. For reversal start from the empty list and append each element from right to left.
+  A right fold after reversal scans the original from the left. To decompose into head and tail, take the second projection of the right fold from `([],None)`
+  with `x,(ys,_) ↦ (x::ys, Some (x,ys))`. The first projection equals the suffix processed so far.
+* Carry a counter starting at 0 and increment it by one during a left scan. Each update gives a position number; the final count is the length.
+  Appending only elements satisfying a predicate gives an order-preserving filter. Filtering positions `≤ j` gives `L≤j`.
+  For `src(L,r)`, first obtain the address read at position `r` as an `Option N₀`. Each time a store to that address occurs at a position below `r`,
+  overwrite the answer with that position. Starting at 0, this maintains the last matching position in the processed prefix.
+* Generate `1,…,t` by `t` iterations and filter by `i < j < t`. Each stage of subsequence generation is a right fold replacing each `ys` by
+  `[ys,x::ys]` and concatenating the results. To form adjacent pairs, scan from the left starting at `([],None)`.
+  If no number is pending, hold the current number. Otherwise append the pair in order and clear the pending number.
+  The length is odd precisely when a number remains at the end. Right-fold conjunction over the pair conditions with true as base.
 
-従って `plans`、履歴・番号の更新と分岐は全て表現を保つ。特に `B` の `q` の条件は `q` をその場で評価せよという条件ではない。
-これが §7.3 で基底に発散項を指定できる理由である。
+Thus `plans`, history and number updates, and branching all preserve representations. In particular, the condition on `q` in `B` does not require evaluating `q` on the spot.
+That is why §7.3 can specify a divergent term as the base.
 
-### 7.2 状態と参照の型
+### 7.2 Types of states and references
 
-`h` の結果型 `a` を固定する。
-以下の `S,D` はこの節と §8 だけの型の略記で、§4 の終了済み領域の記録とは無関係である。
+Fix the result type `a` of `h`.
+The following `S,D` abbreviate types only here and in §8. They are unrelated to the retired region records of §4.
 
 ```text
 Mode    ≔ Main | Seek(Log, N₀, N₀, Plan, a)
@@ -575,21 +575,21 @@ ret x (L,n,Main)             ≔ x
 ret x (L,n,Seek(J,t,u,P,F))  ≔ F
 ```
 
-`S` の成分は、現在までの履歴 `L`、使用済みの探索番号の上限 `n`、実行モードである。
-`Seek(J,t,u,P,F)` は、既知の履歴 `J` の時点 `t` を探す。`u` は今回の探索番号、`P` は未処理の経路、
-`F : a` は失敗時に続ける項である。`G b` の第一成分は書込み項を、第二成分は読出しの継続を受け取る。
-どちらも、探索中に増えた番号の上限をさらに受け取る。`S` は `b` に依存しない。
+The components of `S` are the history `L` so far, the upper bound `n` on used search IDs and the execution mode.
+`Seek(J,t,u,P,F)` searches for time `t` in a known history `J`. Here `u` is the current search ID, `P` the remaining path,
+and `F : a` the term to continue with on failure. The first component of `G b` receives the written term, the second the read continuation.
+Both additionally receive the upper bound on IDs as increased during search. `S` is independent of `b`.
 
-`S` の三つ組と `Mode,Mark` は上の各構成子を使って直接作り、分解は対応する継続に各成分を渡す
-Church 除去で行う。例えば結果型 `a` で `Some (u,g)` を分解するには `λp.p @a (λu g.… )` を右分岐に渡す。
-`F,g` はデータとして検査せず、構成子に入れた項そのものを受け取る。状態を変更するときは
-分解した成分から構成子を作り直す。§7.4 の `P` の分解だけは §7.1 のリストの先頭と残りを使う。
-この展開では、数やリストは `⊩` の意味で一致すればよく、`F,g` の受渡しは項の α 同値で一致する。
-例えば、状態を既に分解した箇所の `(s + E)[n′]` は `(L ++ [E], n′, M)` という構文の略記とする。
-従って状態を引数位置で先に簡約する必要はない。
+Build the triple of `S` and the `Mode,Mark` values directly with the constructors above. Decompose them by Church elimination,
+passing the fields to the corresponding continuation. For instance, to decompose `Some (u,g)` at result type `a`, pass `λp.p @a (λu g.… )` to the right branch.
+Receive `F,g` as the very terms put into the constructors, without inspecting them as data. To change the state,
+rebuild the constructor from the decomposed components. Only decomposition of `P` in §7.4 uses the list head and tail of §7.1.
+In this expansion, numbers and lists need agree only in the sense of `⊩`, whereas the terms `F,g` passed along agree up to α-equivalence.
+For example, where the state has already been decomposed, `(s + E)[n′]` abbreviates the syntax `(L ++ [E], n′, M)`.
+Thus no prior reduction of a state in argument position is needed.
 
-`i` の割当てで受け取った `k : Ref(D,b) → D` を使って、次の局所定義を作る。
-`x : b` は初期内容である。`read` と `write` の定義は §7.4 に示す。
+Use `k : Ref(D,b) → D` received at allocation of `i` to make the following local definitions.
+Here `x : b` is the initial content. Section 7.4 defines `read` and `write`.
 
 ```text
 alloc : Alloc(D)
@@ -601,21 +601,21 @@ alloc @b x k (L,n,M) ≔
   in store @b i B start x (start None) (L,n,M)
 ```
 
-`B` は割当てまでを含む履歴である。`start` は印 `m` を変えて同じ `k` を呼ぶ。
-`fix` の一展開で `m` を受け取る λ が現れ、対を作るだけでは `self` を評価しない。
-`k`、`x`、`start` は参照の関数に閉じ込める。ヒープ全体に共通の内容型や型の等しさの判定は使わない。
-以下、`start` の式を `T(i,x,k)`、その対を `R(i,x,k,m)` と書く。後者の `self` は前者の式そのものである。
-`fix` の展開と二回の項 β から、型消去後に次の有限な非空の列を得る。
+`B` is the history through allocation. `start` calls the same `k` with a changed mark `m`.
+One unfolding of `fix` exposes the λ accepting `m`. Building the pair alone does not evaluate `self`.
+The reference functions close over `k`, `x` and `start`. We use neither a uniform heap content type nor a test for type equality.
+Write `T(i,x,k)` for the expression defining `start` and `R(i,x,k,m)` for its pair. The latter's `self` is exactly the former expression.
+After type erasure, unfolding `fix` and taking two term β-steps gives the following nonempty finite sequence:
 
 ```text
 T(i,x,k) m s ↠ k R(i,x,k,m) s
 ```
 
-### 7.3 探索
+### 7.3 Search
 
-`find` は渡された `start` を呼び、目標に到達したときだけ `g : G b` の該当成分に制御を渡す。
-`J` は少なくとも目標までを含む。`foldr` の第一引数の `F` は未評価の残りの探索である。
-`foldr c z ps` はここでは `ps @a c z` の略記である。
+`find` invokes the supplied `start`, passing control to the appropriate component of `g : G b` only upon reaching the target.
+`J` extends at least through the target. The `F` in the first argument to `foldr` is the unevaluated remainder of the search.
+Here `foldr c z ps` abbreviates `ps @a c z`.
 
 ```text
 find : ∀b. N₀ → Start b → Log → N₀ → G b → N₀ → a
@@ -625,24 +625,24 @@ find @b i start J t g n ≔
         Ωa (plans(J,i,t))
 ```
 
-各候補は同じ割当て直後から始まる。失敗した候補が返すのは `F` そのものであり、試行中の項を次の候補に渡さない。
-従って別の候補には同じ番号 `u` を使える。候補を使い果たす場合の `Ωa` と、下記で使わない成分を表す
-`–`（その型の `Ω`）が要求されないことは §8 で示す。
+Each candidate starts just after the same allocation. A failed candidate returns `F` itself, passing no term from the trial to the next candidate.
+Thus another candidate may reuse the same ID `u`. Section 8 shows that neither `Ωa` for exhausted candidates nor the unused components denoted below by
+`–` (the `Ω` of the respective type) are demanded.
 
-### 7.4 一操作の定義
+### 7.4 Defining individual operations
 
 ```text
 read  : ∀b. N₀ → b → Start b → Mark b → (b → D) → D
 write : ∀b. N₀ → b → Start b → Mark b → b → D → D
 ```
 
-以下では `read,write` の `@b` を省く。各操作で `s = (L,n,M)`、`j = length L + 1` と書く。`s + E` は履歴に `E` を一つ追加した状態、
-`s[n′]` は上限だけを `n′` に変えた状態とする。`read` と `write` では、まず次の共通の分岐を行う。
+Omit `@b` on `read,write` below. In each operation write `s = (L,n,M)` and `j = length L + 1`. Let `s + E` append one event `E` to the history,
+and `s[n′]` change only the upper bound to `n′`. Both `read` and `write` first perform the following case analysis.
 
-* `M = Seek(J,t,u,P,F)` かつ `j = t` なら、`P = []` かつ `m = Some (u′,g)` で `u′ = u` のときだけ、
-  書込み `write i x start m v q s` では `(π₁ g) v n`、読出し `read i x start m f s` では `(π₂ g) f n` に進む。
-  それ以外は `F` に進む。ここでは操作を実行せず、目標の引数を渡す。
-* それ以外では次の定義を使う。`q : D` は書込みの続き、`f : b → D` は読出しの継続である。
+* If `M = Seek(J,t,u,P,F)` and `j = t`, check whether `P = []` and `m = Some (u′,g)` with `u′ = u`. Only in that case does
+  `write i x start m v q s` proceed to `(π₁ g) v n` or `read i x start m f s` to `(π₂ g) f n`.
+  Otherwise proceed to `F`. Here we pass the target arguments without performing the operation.
+* In all other cases use the definitions below. `q : D` is the rest of the computation after writing, and `f : b → D` is the read continuation.
 
 ```text
 write i x start m v q s ≔ store @b i (L ++ [W(i)]) start v q s
@@ -653,72 +653,72 @@ read i x start m f s ≔
      else find @b i start L w ⟨λv n′. f v ((s + R(i))[n′]), –⟩ n
 ```
 
-つまり、まだ書込みがなければ初期内容を渡す。書込みがあれば、その書込みの項を受け取って、
-**読出しを要求した側の** `f` と履歴に戻る。読出し側が内容を捨てる場合にも、探索は内容を評価しない。
+Thus if there has been no write, pass the initial content. Otherwise obtain the term from that write and return
+to the `f` and history **of the caller that requested the read**. The search does not evaluate the content, even when the reader discards it.
 
-割当てと書込みは `store` を共有する。`B` は当該操作までを含む履歴、`v` は格納する項、`q` は通常の続きである。
+Allocation and writing share `store`. Here `B` is the history through this operation, `v` the term to store and `q` the ordinary continuation.
 
 ```text
 store : ∀b. N₀ → Log → Start b → b → D → D
 store @b i B start v q (L,n,M) ≔
   case M of
-    Seek(J,t,u,(w,r)::P,F)  かつ length B = w →
+    Seek(J,t,u,(w,r)::P,F) when length B = w →
       find @b i start J r
         ⟨–, λf n′. f v (J≤r, n′, Seek(J,t,u,P,F))⟩ n
-    その他 → q (B,n,M)
+    otherwise → q (B,n,M)
 ```
 
-経路の指定があるときは、`w` の側で `v : b` を保持し、同じセルの `start` から `r` の読出しを探す。
-今度は**再実行で得た側の** `f : b → D` に `v` を渡し、元の探索の残り `P` を続ける。
-これにより `v` の内部にある印を、`v` の構造を調べずに運べる。
+When the path so directs, hold `v : b` on the `w` side and search for the read at `r` from the same cell's `start`.
+This time pass `v` to the `f : b → D` **obtained by replay** and continue along the original search's remaining path `P`.
+This transports marks inside `v` without inspecting its structure.
 
-**`h` の型付け。** `a` の下で `ret`、`find`、`store`、`read,write`、`alloc` の順に定義し、
-各定義の右辺は使用箇所に展開する。再帰を必要とする `self` だけは §7.2 の `fix` で束縛する。
+**Typing `h`.** Under `a` define `ret`, `find`, `store`, `read,write` and `alloc` in that order,
+expanding each right-hand side at its use sites. Bind only the recursive `self` with `fix` as in §7.2.
 
-* `ret` の両分岐は `a` を返す。`find` では `Some (u,g) : Mark b` なので、`start` にこの印と
-  `S` の三つ組を渡すと `a` を得る。従って畳込みの関数は `Plan → a → a`、基底も `a` である。
-* `store` の指定分岐では `f : b → D, v : b` より `f v : D`。再開状態を渡すと `a` を返すため、
-  `λf n′.…` は `G b` の第二成分の型を持つ。通常分岐も `q : D` に状態を渡して `a` を得る。
-* `read,write` の目標分岐は `G b` の各成分または `F` から `a` を得る。通常の `read` では
-  `f x : D` であり、探索に渡す `λv n′.…` は `b → N₀ → a` である。通常の `write` では
-  `store @b i (L ++ [W(i)]) start v q : D` に状態を渡す。
-* 従って `alloc` の対は `Ref(D,b)`、`k` に渡すと `D` であり、`fix` の引数は `Start b → Start b` である。
-  `start None : D` なので `store` の適用は `a` を返し、`alloc : Alloc(D)` を得る。
-  最後に `p @D : Alloc(D) → (a → D) → D` に `alloc,ret` と初期状態を順に渡して `a` を得る。
-  `p` と `a` を抽象すれば閉項 `h : Handler` となる。□
+* Both branches of `ret` return `a`. In `find`, `Some (u,g) : Mark b`, so passing this mark and
+  the `S` triple to `start` yields `a`. Hence the fold function has type `Plan → a → a` and its base also has type `a`.
+* In the designated branch of `store`, `f : b → D, v : b` gives `f v : D`. Applying it to the resumption state returns `a`, so
+  `λf n′.…` has the type of the second component of `G b`. The ordinary branch also obtains `a` by passing a state to `q : D`.
+* The target branches of `read,write` obtain `a` from the corresponding component of `G b` or from `F`. In an ordinary `read`,
+  `f x : D` and the `λv n′.…` passed to the search has type `b → N₀ → a`. In an ordinary `write`,
+  pass the state to `store @b i (L ++ [W(i)]) start v q : D`.
+* Hence the pair in `alloc` has type `Ref(D,b)`, passing it to `k` yields `D`, and the argument to `fix` has type `Start b → Start b`.
+  Since `start None : D`, applying `store` returns `a`, giving `alloc : Alloc(D)`.
+  Finally pass `alloc,ret` and the initial state in order to `p @D : Alloc(D) → (a → D) → D` to obtain `a`.
+  Abstract over `p` and `a` to obtain the closed term `h : Handler`. □
 
-### 7.5 別のセルを経由する例
+### 7.5 An example passing through another cell
 
-`x` を参照を格納するセル、`y` をその後に割り当てたセルとする。例えば `s` の下で
-`x` の初期項を `Ω(STRef s Unit)`、`y` の初期項と書込み項を `()` に取る。次の履歴で最後の読出しを考える。
+Let `x` be a cell storing references and `y` a cell allocated later. For example, under `s`,
+initialize `x` with `Ω(STRef s Unit)` and use `()` both to initialize and to write to `y`. Consider the last read in this history:
 
 ```text
-時点    1       2       3          4       5             6
-操作    A(x)    A(y)    W(x)       R(x)    W(y)          R(y)
-                        y を格納           4 の結果を使用
+Time        1     2     3         4     5                  6
+Operation   A(x)  A(y)  W(x)      R(x)  W(y)               R(y)
+                        store y         use result of 4
 ```
 
-`3,4` は `1` の結果を、`6` は `2` の結果を直接使うとする。`6` では `5` の書込み項を探す。
-空の候補では、`2` で印を付けても、`4` は `1` から `3` までを独立に再現する。その途中の `2` は
-`start None` で進むため、`5` に届く `y` に印がなく、この候補は失敗する。
-候補 `[(3,4)]` は `3` の時点で印付きの `y` を保持し、`1` から `4` の読出し継続を探してその `y` を渡す。
-これで `5` の書込み関数が印を持ち、`6` に書込み項を返せる。
+Suppose `3,4` use the result of `1` directly and `6` uses the result of `2` directly. At `6` we search for the term written at `5`.
+With the empty candidate, even if we mark at `2`, step `4` independently replays `1` through `3`. During that replay `2` proceeds with
+`start None`, so the `y` reaching `5` is unmarked and the candidate fails.
+Candidate `[(3,4)]` holds the marked `y` at `3`, searches from `1` for the read continuation of `4` and passes it that `y`.
+Now the write function at `5` bears the mark and can return the written term to `6`.
 
-## 8. 再実行の正しさ
+## 8. Correctness of replay
 
-### 8.1 比較する実行位置
+### 8.1 Execution positions under comparison
 
-§6.1 により、両側とも型消去後の頭部簡約を比較すればよい。§8.1〜§8.4 では、消去後の構文に対する
-`ᵇ` を、変数・項抽象・項適用・`fix` にはそのまま再帰し、六定数を §6.2 の右辺の型消去に写す翻訳とする。
-公開項 `e` について `|eᵇ| = |e|ᵇ` である。実際、両側で型抽象と型適用は消え、λ の注釈も消えるので、
-残る各構文について定義と構造帰納法から従う。以下 `h,alloc,ret` なども型消去後の閉項を表す。
-§5.1 によって元の側の番地を §7.1 の番号に固定する。元の側の一つの領域について、
-`bind` の第一引数を実行するときに積む継続を列 `K` として外に出す。先頭を最内とし、
-`[][m] = m`、`(f::K)[m] = K[bind m f]` とする。以下の四位置を用いる。
-`i` はこの領域のアドレスであり、表の左側では領域添字を省略する。
+By §6.1 it suffices to compare head reduction after type erasure on both sides. In §§8.1–8.4, on erased syntax,
+let `ᵇ` preserve variables, term abstractions, term applications and `fix` recursively and map the six constants to the erasures of the right-hand sides in §6.2.
+For every public term `e`, `|eᵇ| = |e|ᵇ`. Indeed, type abstractions, type applications and λ-annotations disappear on both sides,
+so the result follows by definition and structural induction on the remaining syntax. Below, `h,alloc,ret` and similar names also denote erased closed terms.
+By §5.1 fix the source addresses to the numbers in §7.1. For one source region,
+make explicit as a sequence `K` the continuations pushed when executing the first argument of `bind`. Put the innermost first and set
+`[][m] = m` and `(f::K)[m] = K[bind m f]`. Use the following four positions.
+Here `i` is an address in this region. Omit the region index on the left of the table.
 
 ```text
-位置             元の実行項                  翻訳側の項
+Position         Source execution term       Translated term
 X(m,K)           K[m]                        mᵇ alloc k s
 Rd(r,K)          K[readSTRef r]              rᵇ sel₁ k s
 Wr(r,v,K)        K[writeSTRef r v]           rᵇ sel₂ vᵇ (k ()ᵇ) s
@@ -728,13 +728,13 @@ k = k(K)         k([]) = ret                 k(f::K) = λx. fᵇ x alloc k(K)
 sel₁ = λx y.x    sel₂ = λx y.y               s = (L,n,M)
 ```
 
-翻訳側の実行時アドレスには §8.2 の表現を入れる。元の側にだけヒープを置く。
-`X` の `m`、`Rd,Wr` の `r` は通常評価の位置を兼ねる。そこで必要な通常の根規則は、項 β、`fix`、
-`runST` の開始だけである。開始時には外側の位置を保存し、空ヒープの `X(p,[])` に入る。
-終了時には、返却項を評価せずにその位置に戻す。最外部の通常評価にも同じ規則を用いる。
+Use the representations of §8.2 for runtime addresses on the translated side. Only the source side has a heap.
+The `m` of `X` and the `r` of `Rd,Wr` also serve as ordinary evaluation positions. The only ordinary root rules needed there are term β, `fix`
+and entry to `runST`. On entry save the outer position and enter `X(p,[])` with an empty heap.
+On exit restore the returned term to that position without evaluating it. Use the same rules for outermost ordinary evaluation.
 
 ```text
-元の側の移動                              §2 の根規則の歩数
+Source move                               Root steps in §2
 X(bind m f,K)     → X(m,f::K)                    0
 X(readSTRef r,K)  → Rd(r,K)                      0
 X(writeSTRef r v,K) → Wr(r,v,K)                  0
@@ -743,165 +743,165 @@ X(newSTRef x,K)   → Give(i,K)                    1   A(i), H[i↦x]
 Rd(i,K)           → Give(H(i),K)                 1   R(i)
 Wr(i,v,K)         → Give((),K)                   1   W(i), H[i↦v]
 Give(v,f::K)      → X(f v,K)                     1
-Give(v,[])        → 外側へ v を返す              1
+Give(v,[])        → return v to the outside      1
 ```
 
-**元の規則との一致。** 第二列の 0 歩は実行項が定義上等しい。連続する 0 歩は `bind` の真部分項に降りるか、
-最後に一度 `Rd,Wr,Give` に移るだけである。1 歩の各行は §2 の対応する根規則を `K` と `run` で包んだものになる。
-逆に、型付きの列から得た列で、計算または参照の通常評価が消去後に値に達したとする。型付きの同じ位置で
-残っている通常の一歩は型 β に限る。他の一歩なら消去後の値から一歩進むことになり、§6.1 に反する。
-型 β は有限回で尽きるので、§4.4 の正準形の議論をその時点で適用できる。従って計算なら表の五操作に、
-参照なら当該領域のアドレスに限られる。通常の値でなければ、内側の `run` の実行中を除き通常評価の位置に降りる。
-このため表と通常評価の移動で全ての到達可能な場合を尽くす。
+**Agreement with the original rules.** For entries with 0 steps in the second column the execution terms are definitionally equal. Consecutive 0-step moves only descend into proper subterms of `bind`
+or finally move once to `Rd,Wr,Give`. Each 1-step row wraps the corresponding root rule of §2 in `K` and `run`.
+Conversely, suppose ordinary evaluation of a computation or reference reaches a value after erasure in a sequence obtained from a typed one. At the same typed position,
+only type β can remain as an ordinary step. Any other step would give a step from an erased value, contradicting §6.1.
+Type β-steps run out after finitely many steps, at which point the canonical forms argument of §4.4 applies. This leaves only the five operations in the table for computations
+and an address in the region for references. If the term is not an ordinary value, descend to the ordinary evaluation position unless an inner `run` is executing.
+Thus the table and ordinary evaluation moves exhaust the reachable cases.
 
-**翻訳側の移動。** 型消去後の頭部簡約は残りの引数を右に付けても成立する。通常の項 β は項代入との可換性、
-`fix` はそのままの展開で対応し、`runST p` は `h` の β で `pᵇ alloc ret ([],0,Main)` になる。
-表の 0 歩の各行は §6.2 の抽象に引数を代入し、射影 `πⱼ r` を `r selⱼ` と展開すれば得る。
-従って読書きでは参照を先に要求する。下二行は `k(f::K)` の β と `ret` の `Main` 分岐により、それぞれ
-`fᵇ vᵇ alloc k(K) s` と `vᵇ` に至る。通常の値で観測を終える場合、λ、`fix`、アドレスを表す対は既に値で、
-API 定数の部分適用と計算の組立ては、与えた個数だけ既知の λ を消費すると次の λ に達する。
-三つのヒープ操作が `Give` に対応することを以下で示す。
+**Moves on the translated side.** Erased head reductions remain valid with the remaining arguments appended on the right. Ordinary term β corresponds by commutation with term substitution,
+`fix` by direct unfolding, and `runST p` becomes `pᵇ alloc ret ([],0,Main)` by β-reduction of `h`.
+Obtain each 0-step row by substituting arguments into the abstractions of §6.2 and expanding projection `πⱼ r` as `r selⱼ`.
+Reads and writes therefore demand the reference first. The bottom two rows use β for `k(f::K)` and the `Main` branch of `ret` to reach
+`fᵇ vᵇ alloc k(K) s` and `vᵇ` respectively. When observation ends at an ordinary value, λ-abstractions, `fix` and pairs representing addresses are already values.
+For partial API applications and computation construction, consuming one known λ per supplied argument reaches the next λ.
+Below we show that the three heap operations correspond to `Give`.
 
-### 8.2 参照の表現と出現の由来
+### 8.2 Reference representation and occurrence provenance
 
-一領域 `ρ` の元の有限実行を固定し、局所履歴を `J` とする。時点 `j` の直前の継続列を `Kⱼ`、
-割当て・書込みで渡す未評価項を `Vⱼ` とする。`J[r] = R(i)` なら `Give` に渡るのは `V_src(J,r)` である。
-これは各時点の直後に各セルが直近の格納項を持つことから従う。割当ては一セルを追加し、書込みは一セルだけを
-置換し、読出しと他の移動はヒープを変えない。内側の領域については §5.1 を使う。
+Fix a finite source execution in one region `ρ`, with local history `J`. Let `Kⱼ` be the continuation sequence just before time `j`
+and `Vⱼ` the unevaluated term supplied at an allocation or write. If `J[r] = R(i)`, then `Give` receives `V_src(J,r)`.
+Indeed, immediately after each event each cell holds its most recently stored term. Allocation adds one cell, a write replaces just one,
+and reads and other moves leave the heap unchanged. For inner regions use §5.1.
 
-**二つの環境。** 次の環境は証明だけに使う。いずれも一領域ごとに取り直す。
+**Two environments.** The following environments are used only in the proof. Choose both anew for each region.
 
-* 入口の項にある他領域のアドレスの各出現に、出現位置を表す相異なる色 `c` を付ける。
-  `χ(c)` はその出現に対応する任意の閉じた Church 対 `λf.f p q` である。色は項とともに移動し、複製時には同じ色を複製する。
-  ヒープにも色付きの項を入れる。色は簡約の条件に用いない。内側に入るときは元の色を保存して出現ごとに新しい色を付け、
-  戻るときはその色を元の色（無色も含む）に戻す。新規割当ての結果は無色とする。
-  各根規則でアドレスが新たに生じるのは割当てだけであり、読出しはヒープ中の項を複製する。
-  従って空ヒープからの歩数に関する帰納法で、入口以外に由来するアドレスは全てこの区間内の割当てに由来する。
-* `Ξ` は定義域 `{1,…,n}` の写像で、`Ξ(u) = (i,g)` は探索番号 `u` の対象番地と、
-  その探索に渡した閉じた項 `g` そのものを記す。`|Ξ| = n` とし、`Ξ ⊑ Ξ′` はグラフの包含とする。
-  `Ξ·(i,g)` は末尾 `n+1` への追加である。`g` の等しさは α 同値でよい。翻訳側で比較するのは番号だけである。
+* Assign a distinct color `c` identifying the position of each occurrence of an address from another region in the entry term.
+  Let `χ(c)` be any closed Church pair `λf.f p q` corresponding to that occurrence. Colors travel with terms; duplication copies the same color.
+  Store colored terms in the heap too. Colors do not affect reduction conditions. On entering an inner region, save the original colors and assign a fresh color per occurrence.
+  On return restore the original color (including absence of color) for each such color. Newly allocated results are uncolored.
+  Among root rules only allocation generates a new address. A read duplicates a term from the heap.
+  Hence induction on steps from the empty heap shows that every address not originating at entry comes from an allocation within this segment.
+* `Ξ` is a map with domain `{1,…,n}`. An entry `Ξ(u) = (i,g)` records the target address of search ID `u` and
+  the very closed term `g` passed to that search. Write `|Ξ| = n` and use `Ξ ⊑ Ξ′` for graph inclusion.
+  `Ξ·(i,g)` appends at position `n+1`. Equality of `g` need only be α-equivalence. The translation compares only IDs.
 
-**表現関係。** `p ∼Ξ e` は、元の色付き静止項 `e` の §8.1 の翻訳において、アドレスの各出現を次の規則で
-置き換えて `p` が得られることとする。`χ` と元の有限実行は添字から省く。翻訳側で扱う項は全て型消去後であり、
-この関係自体は型付けを要求しない。公開項の翻訳の型付けは §6.2 の翻訳補題が保証する。
+**Representation relation.** Write `p ∼Ξ e` when `p` results from translating the colored quiescent source term `e` as in §8.1 and replacing each address occurrence
+by the rules below. We omit `χ` and the fixed finite source execution from the indices. All translated terms are erased,
+and this relation itself requires no typing. The translation lemma of §6.2 guarantees typing for translations of public terms.
 
-1. 入口の色 `c` を持つ出現には `χ(c)` を置く。今回の実行中に開始して既に終了した内側の領域の番地には、
-   任意の閉じた Church 対を置く。これらを当該領域の `Rd,Wr` の対象にできないことは定理 1 による。
-2. `ρ` の番地 `i` には `R(I,x,k,m)` を置く。ただし `I ⊩ i`、`x ∼Ξ Vᵢ`、`k ∼Ξ Kᵢ` とし、
-   `m = None` または `m = Some (U,g)` かつ `U ⊩ u, Ξ(u) = (i,g)` を要求する。
-   同じ `I,x,k` の `T(I,x,k)` を `i` の開始関数と呼ぶ。`T` は `m` に依存しない。
-3. `k ∼Ξ K` は §8.1 の `k(K)` の各 `fᵇ` を対応する `f` の表現で作ることをいう。
-   位置の表現も §8.1 の各欄で同様に定め、状態の履歴はそこまでの `J` の接頭列、上限は `|Ξ|` を表すものとする。
-   数と有限列の欄の一致は §7.1 の `⊩`、その他の式の一致は略記を展開した後の α 同値である。
+1. Replace an occurrence with entry color `c` by `χ(c)`. For an address in an inner region started and already retired during this execution,
+   use any closed Church pair. By Theorem 1 these cannot be targets of `Rd,Wr` in the region under consideration.
+2. For address `i` of `ρ`, use `R(I,x,k,m)` with `I ⊩ i`, `x ∼Ξ Vᵢ` and `k ∼Ξ Kᵢ`,
+   requiring either `m = None` or `m = Some (U,g)` with `U ⊩ u, Ξ(u) = (i,g)`.
+   Call `T(I,x,k)` with the same `I,x,k` the start function of `i`. `T` is independent of `m`.
+3. `k ∼Ξ K` means that each `fᵇ` in `k(K)` of §8.1 is built from a representation of the corresponding `f`.
+   Define position representations similarly for each entry in §8.1, with the state's history representing the prefix of `J` so far and its bound representing `|Ξ|`.
+   Numbers and finite sequences agree by `⊩` of §7.1; other expressions agree up to α-equivalence after expanding abbreviations.
 
-`Vᵢ,Kᵢ` は項変数について閉じている。§4.1 の位置は λ の下には入らず、`K` の各要素と格納項は
-空の項変数文脈で型が付くからである。これらの中の `ρ` の番地は割当て直前に存在したので `i` 未満である。
-従って規則 2 は番地の強い帰納法、
-各段階の規則 1,3 と項の翻訳は構文・列の帰納法で定義できる。`T` は有限の `fix` 式として比較し、展開しない。
-`g` の内部を再帰的に調べる条件はない。後で `g` を呼ぶときには、その同じ式を作った側の前提を使う。
+`Vᵢ,Kᵢ` are closed with respect to term variables: positions in §4.1 never enter a λ, and the elements of `K` and the stored terms
+are typed in the empty term variable context. Any addresses of `ρ` in them existed immediately before allocation, hence are below `i`.
+Thus we can define rule 2 by strong induction on addresses,
+and at each stage rules 1 and 3 and term translation by induction on syntax and sequences. Compare `T` as a finite `fix` expression without unfolding it.
+No condition recursively inspects `g`. When calling `g` later, we use the premises from the side that constructed that same expression.
 
-**出現の指定。** 表現の導出は、各アドレス位置 `o` に対し、そこに挿入した対 `p[o]` を指定する。
-ここで `o` は元の構文木の子番号の列で、継続列の要素番号や位置の成分番号も含める。対の内部に降りない。
-`p ∼Ξ[e; o ↦ d]` は `p ∼Ξ e` の導出で `p[o] = d` となるものがあることとする。
-複数の指定をするときは同じ導出を使う。以下の三性質を用いる。
+**Specifying occurrences.** For each address position `o`, a representation derivation specifies the pair `p[o]` inserted there.
+Here `o` is a sequence of child indices in the source syntax tree, including continuation sequence indices and position component indices. Do not descend into the pair.
+Write `p ∼Ξ[e; o ↦ d]` if some derivation of `p ∼Ξ e` gives `p[o] = d`.
+Use a single derivation for multiple specifications. We need the following three properties.
 
-* **拡張。** `Ξ ⊑ Ξ′` なら同じ項・同じ指定で `∼Ξ′` が成り立つ。規則 2 の番号の検索結果が変わらず、
-  初期項と継続列にはより小さい番地の帰納法を使える。規則 1 は `Ξ` に依存せず、規則 3 は各成分で従う。
-  状態を伴う位置では上限の欄だけを `|Ξ′|` に更新する。
-* **代入。** `p ∼Ξ e`、`q ∼Ξ v` なら `p[q/y] ∼Ξ e[v/y]`。本体に残った出現は `p` の対を、
-  代入で生じた各コピーは `q` の対をそのまま持つ。証明は `e` の構造帰納法による。`y` は `q` に置き換わり、
-  他の変数と閉じた定数はそのまま、アドレスの対は閉じている。抽象では改名し、適用では左右に帰納法を使う。
-  ここでは型消去後なのでこれで尽くす。特に `k ∼Ξ K` と `q ∼Ξ v` から `k q s` が `Give(v,K)` を表し、
-  `K` と `v` の指定を同時に保つ。`K` が空でなければ次の β で指定は `f v` と残りの列に移る。
-* **領域の出入り。** 内側の入口で一出現ごとに新しい色を付け、その `χ` に今の対を割り当てる。
-  内側の返却項がこの `χ` に関して表現されていれば、入口由来の各出現は指定通りの対を持つ。
-  内側の色を入口の元の出現に戻すと、それらには外側で使った導出をそのまま使える。
-  内側で新たに生じた対は全て終了済みなので規則 1 を使う。従って外側の `Ξ` を変えずに返却項の表現を得る。
-  この性質は返却項の表現を前提とする含意であり、その前提は §8.4 の帰納法で与える。□
+* **Extension.** If `Ξ ⊑ Ξ′`, then `∼Ξ′` holds for the same terms and specifications. ID lookups in rule 2 are unchanged,
+  and we can use induction on smaller addresses for initial terms and continuations. Rule 1 is independent of `Ξ` and rule 3 follows componentwise.
+  For positions with state update only the bound field to `|Ξ′|`.
+* **Substitution.** If `p ∼Ξ e` and `q ∼Ξ v`, then `p[q/y] ∼Ξ e[v/y]`. Occurrences remaining in the body retain the pairs of `p`;
+  each copy introduced by substitution retains the pairs of `q`. Induct on the structure of `e`. Replace `y` by `q`,
+  leave other variables and closed constants alone and note that address pairs are closed. Rename under abstraction and use induction on both sides of an application.
+  This exhausts erased syntax. In particular, `k ∼Ξ K` and `q ∼Ξ v` imply that `k q s` represents `Give(v,K)`,
+  preserving specifications for both `K` and `v`. If `K` is nonempty the next β-step transfers them to `f v` and the remaining sequence.
+* **Region entry and exit.** At inner entry assign a fresh color per occurrence and map it to the current pair in the inner `χ`.
+  If the inner return term is represented relative to this `χ`, each entry-derived occurrence has the specified pair.
+  Restoring inner colors to the original entry occurrences lets us reuse the outer derivations for them unchanged.
+  All newly generated inner pairs now belong to retired regions, so use rule 1. We thus obtain a representation of the return term without changing the outer `Ξ`.
+  This property is an implication assuming a representation of the return term. Induction in §8.4 supplies that premise. □
 
-**由来の補題。** `J[t]` が `W(i)` または `R(i)` のとき、操作直前の対象アドレスから、
-`A(i)` 直後の `Give(i,Kᵢ)` の結果位置に至る逆向きの出現列がある。この列が `ρ` のヒープを通る区間を
-時刻順に並べると `plans(J,i,t)` の一候補になる。
+**Provenance lemma.** When `J[t]` is `W(i)` or `R(i)`, a backward sequence of occurrences leads from the target address immediately before the operation
+to the result position of `Give(i,Kᵢ)` just after `A(i)`. Ordering the segments of this sequence that pass through the heap of `ρ`
+chronologically gives a candidate in `plans(J,i,t)`.
 
-**証明。** §8.1 の位置列を逆にたどる。項 β では代入の性質で述べた元の位置、`fix` では
-`f (fix f)` のどちらの `f` からも展開前の `f` に戻る。0 歩の移動と `Give` の処理では対応する成分に戻る。
-操作後の継続列の出現は直前の継続列に戻る。書込みの結果 `()` に出現はない。
-割当ての結果なら新鮮性から `A(i)` に限り、そこで止める。読出し `r` の結果の中なら、
-`w = src(J,r)` の格納項 `V_w` の同じ位置へ戻り、組 `(w,r)` を記す。内側の終了からは、
-返却項中なら `ρ` のアドレスは内側で生成されないので、その色の指定する入口位置に戻る。
-待機していた引数や継続の中なら、入口の直前の同じ位置に戻る。
-各移動は 0 歩の移動も数えた有限位置列の添字を減らす。入口には `ρ` のアドレスがないから必ず `A(i)` で止まる。
-ヒープをさかのぼる移動は `r` の直後から `w` の直前へ戻るので、次に記す組の右端は `w` 未満である。
-格納項に `i` がある以上 `i < w` であり、最初の `r` も `t` 未満である。§7.1 の列挙の完全性から結論を得る。□
+**Proof.** Trace the position sequence of §8.1 backward. For term β return to the source position described by substitution. For `fix`,
+return from either copy of `f` in `f (fix f)` to the original `f`. For 0-step moves and processing `Give`, return to the corresponding component.
+An occurrence in the continuation sequence after an operation goes back to the preceding continuation sequence. The write result `()` has no occurrences.
+For an allocation result, freshness forces the allocation to be `A(i)` and we stop. Inside the result of a read `r`,
+return to the same position in the stored term `V_w` at `w = src(J,r)` and record `(w,r)`. On tracing back from an inner exit,
+if the occurrence is in the return term, go back to the entry position designated by its color, since the inner region cannot generate addresses of `ρ`.
+For a waiting argument or continuation, return to the same position just before entry.
+Each move decreases the index in the finite position sequence, which counts even 0-step moves. Since entry contains no address of `ρ`, we must stop at `A(i)`.
+A move back through the heap goes from just after `r` to just before `w`, so the next pair recorded has right endpoint below `w`.
+Since the stored term contains `i`, we have `i < w`; the first `r` is also below `t`. Completeness of enumeration (§7.1) gives the result. □
 
-### 8.3 探索補題
+### 8.3 Search lemma
 
-元の領域内で完了した直下の各 `runST` について、任意の入口の色と対の割当ての下で、
-その翻訳が対応する返却項に有限回で達すると仮定する。§8.4 でこの仮定を入れ子の帰納法により除く。
+For every completed immediate child `runST` of the source region, assume that for any assignment of entry colors and pairs,
+its translation reaches the corresponding return term in finitely many steps. Induction on nesting in §8.4 discharges this assumption.
 
-**探索補題。** `J[t] ∈ {W(i),R(i)}` とする。任意の `χ,Ξ`、`Ξ` での `i` の開始関数 `T`、
-任意の閉じた項 `g`、`t ≤ l ≤ length J` に対し、`find i T (J≤l) t g |Ξ|` は、ある
-`Ξ′ ⊒ Ξ·(i,g)` について次の項に達する。数・列の引数と結果は任意の入力表現と、それに対して得られる
-出力表現を意味する。例えば `J≤r` の記法には、`r ≤ l` のとき入力 `J≤l` を `r` 件に切り出した式も含む。
-`g` の中の簡約はこの結論に含めない。
+**Search lemma.** Let `J[t] ∈ {W(i),R(i)}`. For arbitrary `χ,Ξ`, any start function `T` of `i` under `Ξ`,
+any closed term `g` and `t ≤ l ≤ length J`, the term `find i T (J≤l) t g |Ξ|` reaches the following term for some
+`Ξ′ ⊒ Ξ·(i,g)`. Numeric and sequence arguments and results denote arbitrary input representations and the resulting output representations.
+For example, when `r ≤ l`, the notation `J≤r` includes the expression truncating the input `J≤l` to `r` entries.
+The conclusion includes no reduction inside `g`.
 
 ```text
-J[t] = W(i)    ⇒   (π₁ g) v |Ξ′|    かつ v ∼Ξ′ Vₜ
-J[t] = R(i)    ⇒   (π₂ g) f |Ξ′|    かつ f ∼Ξ′ Kₜ
+J[t] = W(i)  ⇒  (π₁ g) v |Ξ′|  with v ∼Ξ′ Vₜ
+J[t] = R(i)  ⇒  (π₂ g) f |Ξ′|  with f ∼Ξ′ Kₜ
 ```
 
-**証明。** 元の有限実行を固定し、上の全ての入力を量化したまま `t` に関する強い帰納法を用いる。
-`u = |Ξ|+1`、`Ξ₁ = Ξ·(i,g)`、`J₀ = J≤l` と置く。`i < t` なので `t = 1` の場合は空である。
+**Proof.** Fix the finite source execution and use strong induction on `t`, keeping all inputs above universally quantified.
+Set `u = |Ξ|+1`, `Ξ₁ = Ξ·(i,g)` and `J₀ = J≤l`. Since `i < t`, the case `t = 1` is vacuous.
 
-**一候補の実行。** `P ∈ plans(J₀,i,t)` と任意の閉項 `F` を固定する。`T = T(I,x,k)` とすると、
-§7.2 の展開により候補の開始項は次へ進む。
+**Running one candidate.** Fix `P ∈ plans(J₀,i,t)` and any closed term `F`. Writing `T = T(I,x,k)`,
+the unfolding of §7.2 takes the candidate's starting term to the following:
 
 ```text
 d = R(I,x,k,Some (u,g))
 k d (J≤i, u, Seek(J₀,t,u,P,F))
 ```
 
-拡張の性質より `x ∼Ξ₁ Vᵢ, k ∼Ξ₁ Kᵢ`、かつ `Ξ₁(u) = (i,g)` なので、これは元の `A(i)` 直後の
-`Give(i,Kᵢ)` の表現であり、結果の一出現には `d` を指定できる。
+By extension, `x ∼Ξ₁ Vᵢ, k ∼Ξ₁ Kᵢ`, and `Ξ₁(u) = (i,g)`. Thus this represents the source position
+`Give(i,Kᵢ)` just after `A(i)`, and we can specify `d` for the single occurrence in the result.
 
-各位置で、次の三条件を保つ。`j₀` はそこまでに終えた局所操作数である。
+Maintain the following three conditions at each position, where `j₀` counts local operations completed so far:
 
 ```text
-Ξ₁ ⊑ Ψ、  現在位置は Ψ で元の同じ位置を表す
+Ξ₁ ⊑ Ψ,  the current position represents the same source position under Ψ
 s = (J≤j₀, |Ψ|, Seek(J₀,t,u,Q,F))
-Q は P の未処理の末尾で、各 (w,r) ∈ Q は j₀ < w < r < t を満たす
+Q is the unprocessed suffix of P; every (w,r) ∈ Q satisfies j₀ < w < r < t
 ```
 
-区間の途中にある完全な内側の実行を一移動と数え、元の位置列の目標までの残りの長さに関して帰納する。
-次の各場合で、今の位置から有限回で後の位置の表現へ移るか、目標に到達することを示す。
+Count each complete inner execution within the segment as one move. Induct on the remaining length of the source position sequence to the target.
+In each case below we show that finitely many steps lead from the current position to a representation of a later position or to the target.
 
-1. **局所操作以外。** §8.1 の通常の項 β、`fix`、0 歩の移動、`Give` の非空列の場合には
-   §8.2 の代入を使う。内側の実行には入口の各出現に今の対を割り当て、冒頭の仮定と領域の出入りの性質を使う。
-   いずれも `Ψ,s` は変わらない。空列の `Give` は当該領域を終了するので、同じ領域の `t` より前にはない。
-2. **指定のない割当て・書込み。** 次の操作を `j = j₀+1 < t` とし、`Q` は空か、先頭の左端が `j` より大きいとする。
-   `A(j)` なら `xⱼ ∼Ψ Vⱼ, kⱼ ∼Ψ Kⱼ` から `Tⱼ = T(j,xⱼ,kⱼ)` を作る。`store` の通常分岐は
-   `Tⱼ None` に更新した状態を渡す。§7.2 より `Give(j,Kⱼ)` の表現を得る。
-   `W(b)` なら対象の対に `sel₂` を適用して `write` を選び、`store` の通常分岐で `kⱼ ()ᵇ` に
-   更新した状態を渡す。これは `Give((),Kⱼ)` の表現である。両方とも `j₀` だけを `j` に変える。
-3. **読出し。** `j = j₀+1 < t, J[j] = R(b)` とする。`Q` の各左端は格納なので `j` ではない。
-   `sel₁` で得る `read` の初期項と開始関数を `x_b,T_b`、今の継続を `f ∼Ψ Kⱼ` とする。
-   `s⁺ = s + R(b)`、`w = src(J,j)` と置く。`w = b` なら `x_b ∼Ψ V_b` より `f x_b s⁺` でよい。
-   それ以外では `J[w] = W(b), b < w < j` で、`J≤j₀` は `w` を含む。次の項に帰納法を適用する。
+1. **Other than local operations.** For ordinary term β, `fix`, 0-step moves and `Give` with nonempty sequence in §8.1,
+   use substitution from §8.2. For an inner execution, assign each entry occurrence its current pair and use the initial assumption and the region entry and exit property.
+   In each case `Ψ,s` stay unchanged. An empty-sequence `Give` ends this region, so cannot occur before `t` in the same region.
+2. **Unspecified allocation or write.** Let the next operation be `j = j₀+1 < t`, with `Q` empty or the first pair's left endpoint greater than `j`.
+   For `A(j)` build `Tⱼ = T(j,xⱼ,kⱼ)` from `xⱼ ∼Ψ Vⱼ, kⱼ ∼Ψ Kⱼ`. The ordinary branch of `store`
+   passes the updated state to `Tⱼ None`. Section 7.2 gives a representation of `Give(j,Kⱼ)`.
+   For `W(b)` apply `sel₂` to the target pair to select `write`. The ordinary branch of `store` passes the updated state to `kⱼ ()ᵇ`,
+   representing `Give((),Kⱼ)`. In both cases only `j₀` changes to `j` in the invariant.
+3. **Read.** Let `j = j₀+1 < t, J[j] = R(b)`. Every left endpoint in `Q` is a store, hence differs from `j`.
+   Let `x_b,T_b` be the initial term and start function of the `read` selected by `sel₁`, and let `f ∼Ψ Kⱼ` be the current continuation.
+   Set `s⁺ = s + R(b)` and `w = src(J,j)`. If `w = b`, then `f x_b s⁺` suffices by `x_b ∼Ψ V_b`.
+   Otherwise `J[w] = W(b), b < w < j`, and `J≤j₀` includes `w`. Apply induction to the following term:
 
    ```text
    g₁ = ⟨λv n′. f v (s⁺[n′]), –⟩
    find b T_b (J≤j₀) w g₁ |Ψ|  ↠  (π₁ g₁) v |Ψ′|  ↠  f v (s⁺[|Ψ′|])
    ```
 
-   `Ψ′ ⊒ Ψ·(b,g₁)`、`v ∼Ψ′ V_w` を得る。保存した `f` は拡張により `f ∼Ψ′ Kⱼ` で、
-   `V_w` が元の読出し結果だから、最後の項は `Ψ′` で `Give(V_w,Kⱼ)` を表す。`j₀` は `j` に進み、
-   モード中の `u,Q,F` と `Ψ′(u) = (i,g)` は保たれる。
-4. **経路の指定。** `Q = (w,r)::Q′, w = j₀+1` とする。ある `b` について `J[r] = R(b)`、
-   `src(J,r) = w` なので、`J[w]` は `A(b)` または `W(b)` である。前者では `b = w` であり、
-   場合 2 と同じ式で今作った `T_b` を使う。後者では対象の対にある `T_b` を使う。
-   どちらも `Ψ` での `b` の開始関数である。`store` が受け取った格納項を `v ∼Ψ V_w` と置く。
-   `b ≤ w < r < t ≤ l` だから、まだ元の試行で `r` まで進んでいなくても `J₀` を引数として
-   目標 `r` に帰納法を適用できる。
+   We obtain `Ψ′ ⊒ Ψ·(b,g₁)` and `v ∼Ψ′ V_w`. By extension the saved `f` satisfies `f ∼Ψ′ Kⱼ`.
+   Since `V_w` is the original read result, the last term represents `Give(V_w,Kⱼ)` under `Ψ′`. The count `j₀` advances to `j`,
+   preserving `u,Q,F` in the mode and `Ψ′(u) = (i,g)`.
+4. **Designated path.** Let `Q = (w,r)::Q′, w = j₀+1`. For some `b` we have `J[r] = R(b)` and
+   `src(J,r) = w`, so `J[w]` is `A(b)` or `W(b)`. In the former case `b = w`;
+   use `T_b` just constructed by the same expression as in case 2. In the latter use the `T_b` of the target pair.
+   Both are start functions of `b` under `Ψ`. Write `v ∼Ψ V_w` for the term received by `store` for storage.
+   Since `b ≤ w < r < t ≤ l`, even though the original trial has not yet reached `r`, we can pass `J₀`
+   and apply induction to target `r`.
 
    ```text
    g₂ = ⟨–, λf n′. f v (J≤r, n′, Seek(J₀,t,u,Q′,F))⟩
@@ -909,113 +909,113 @@ Q は P の未処理の末尾で、各 (w,r) ∈ Q は j₀ < w < r < t を満�
                             ↠  f v (J≤r, |Ψ′|, Seek(J₀,t,u,Q′,F))
    ```
 
-   `Ψ′ ⊒ Ψ·(b,g₂)`、`f ∼Ψ′ Kᵣ` を得る。拡張により、保存した同じ `v` が `Ψ′` でも `V_w` を表す。
-   従って最後の項は `Give(V_w,Kᵣ)` を表す。`j₀` は `r` まで進み、狭義不等式により `Q′` の全ての左端は
-   `r` より後にある。`Ψ′(u) = (i,g)` も保たれる。
+   We obtain `Ψ′ ⊒ Ψ·(b,g₂)` and `f ∼Ψ′ Kᵣ`. By extension the same saved `v` represents `V_w` even under `Ψ′`.
+   Thus the last term represents `Give(V_w,Kᵣ)`. The count `j₀` advances to `r`; strict inequalities put every left endpoint in `Q′`
+   after `r`. We also retain `Ψ′(u) = (i,g)`.
 
-以上で進めた各移動は元の位置列の添字を増やす。場合 3,4 の副探索だけがこの列の過去へ戻るが、
-それぞれの目標 `w,r` は `t` 未満である。従って有限回で `t` 直前の `Wr` または `Rd` に達する。
-このとき `j₀ = t−1` なので三条件から `Q = []`。対象の印が `None` または番号が `u` と異なれば
-§7.4 より `F` に達する。一致すれば規則 2 と `Ψ(u) = (i,g)` から、印が保持する項は `g` そのものである。
-従って書込みなら現在の格納項、読出しなら現在の継続を使って、`Ξ′ = Ψ` とした補題の結論を得る。
-ここまでで、任意の候補が有限回で失敗項または正しい結果に達することを示した。
+Each move above advances the index in the source position sequence. Only the subsearches in cases 3 and 4 go back in that sequence,
+and their respective targets `w,r` are below `t`. Thus we reach `Wr` or `Rd` just before `t` in finitely many steps.
+Now `j₀ = t−1`, so the three conditions imply `Q = []`. If the target mark is `None` or its ID differs from `u`,
+we reach `F` by §7.4. If it matches, rule 2 and `Ψ(u) = (i,g)` imply that the term held by the mark is `g` itself.
+Thus the current stored term for a write or the current continuation for a read gives the lemma's conclusion with `Ξ′ = Ψ`.
+We have now shown that every candidate reaches the failure term or a correct result in finitely many steps.
 
-**成功する候補。** §8.2 の由来の補題が与える候補を選ぶ。逆向きの出現列を順方向に読み、
-各 `(w,r)` について `w` 直前から `r` 直後へ直接移る。上の帰納法に「現在の指定出現 `o` が `d` を持つ」
-という条件を加える。開始時の条件は `Give(i,Kᵢ)` で示した。
+**A successful candidate.** Choose the candidate supplied by the provenance lemma of §8.2. Read the backward occurrence sequence forward,
+jumping for each `(w,r)` directly from just before `w` to just after `r`. Strengthen the induction above with the condition that the current designated occurrence `o` carries `d`.
+We established the initial condition at `Give(i,Kᵢ)`.
 
-* 場合 1 では項 β は代入の性質、`fix` は同じ `f` の複製、その他の移動は同じ部分項の移送なので、
-  由来の列が選ぶコピーに `d` が残る。内側の実行では当該出現の入口の色に `d` を割り当てたので、対応する
-  返却項の出現も `d` を持つ。内側の外に待機中の成分ならそのままである。
-* 場合 2 では新しい番地は `i` でなく、書込み結果にも `i` はない。由来は `Kⱼ` を通り、同じ `kⱼ` が残る。
-  場合 3 でも由来は `Kⱼ` を通る。読出し結果を通れば `(src(J,j),j)` が候補に含まれ、場合 4 により
-  この位置を飛び越えていたはずだからである。場合 3 の `f` は副探索が返したものではなく保存した `f` である。
-* 場合 4 では指定出現は `V_w` の中にある。対応する `v` を `g₂` がそのまま `f` の引数に置く。
-  `Give` の結果位置の同じ箇所に `d` が残る。`f` の内部に同じ印があることは使わない。
+* In case 1 use substitution for term β, duplication of the same `f` for `fix` and transport of the same subterm for other moves.
+  Thus `d` remains on the copy chosen by the provenance sequence. For an inner execution we assigned `d` to the entry color of the occurrence,
+  so the corresponding occurrence in the return term carries `d` too. A component waiting outside remains unchanged.
+* In case 2 the new address differs from `i`, and the write result also contains no `i`. Provenance passes through `Kⱼ`, retaining the same `kⱼ`.
+  In case 3 provenance again passes through `Kⱼ`. If it passed through the read result, the candidate would contain `(src(J,j),j)` and case 4
+  would have skipped this position. The `f` in case 3 is the saved `f`, not one returned by a subsearch.
+* In case 4 the designated occurrence lies in `V_w`. The function `g₂` places the corresponding `v` unchanged in the argument of `f`.
+  Thus `d` remains at the same spot in the result position of `Give`. We need no matching mark inside `f`.
 
-従って目標の対象は `d` で、番号が `u` に一致する。この候補は必ず成功する。
+Consequently the operand at the target is `d`, whose ID matches `u`. This candidate must succeed.
 
-**候補列の消費。** §7.3 の畳込みの関数を `c` とする。§7.1 の `B` によれば、残りの列が `P::ps` なら
-畳込みは `c p F` に達し、`p ⊩ P, F ∈ B(ps,c,Ωa)` である。失敗なら上で示した通り、状態も結果も引数に
-取らない項 `F` そのものに達する。次の `c` は元の `T,g,u,J₀` を使い、再び `Ξ₁` から証明を開始できる。
-失敗した枝の拡張を `Ξ₁` に併合する操作はない。成功する候補より前の候補数について帰納すれば、
-それ以前に正しい結果に達するか、当該候補で成功する。基底の `Ωa` に達する場合はない。□
+**Consuming the candidate list.** Let `c` be the fold function of §7.3. By `B` in §7.1, if the remaining list is `P::ps`,
+the fold reaches `c p F` with `p ⊩ P, F ∈ B(ps,c,Ωa)`. On failure, as proved above, we reach the very term `F`, taking neither state nor result
+as an argument. The next `c` uses the original `T,g,u,J₀`, so we can restart the proof at `Ξ₁`.
+No extension from a failed branch is merged into `Ξ₁`. By induction on the number of candidates preceding the successful one,
+either an earlier candidate reaches a correct result or this one succeeds. We never reach the base `Ωa`. □
 
-### 8.4 通常の実行と収束
+### 8.4 Ordinary execution and convergence
 
-**有限接頭列の補題。** 型消去後の元の実行で、一つの `runST p` の開始からその終了まで、または
-その途中までの任意の有限区間を取る。開始の一歩を含め、§8.1 の 0 歩の移動を除いた長さを `n` とする。
-入口の各アドレス出現に任意の閉じた Church 対を割り当て、これに従って `p` を翻訳した項を `p′` とする。
-このとき `h p′` から有限の `m ≥ n` 歩の頭部簡約があり、その終点は次の条件を満たす。
+**Finite prefix lemma.** In the erased source execution take any finite segment starting at entry to a `runST p` and ending at exit
+or at any intermediate point. Let `n` be its length including the entry step and excluding the 0-step moves of §8.1.
+Assign arbitrary closed Church pairs to entry address occurrences and let `p′` be the resulting translation of `p`.
+Then from `h p′` there is a finite head reduction of `m ≥ n` steps whose endpoint satisfies the following conditions:
 
-* 領域が終了した場合、終点はある `Ξ` での返却項の表現である。特に入口の色の対応を保つ。
-* 当該領域が最内で実行中なら、終点はある `Ξ` での現在位置の表現で、状態は `(J,|Ξ|,Main)` である。
-* 内側の領域が実行中なら、終点はその内側の区間の終点に、開始時に待機させた翻訳側の引数列を付けた項である。
-  この条件を最内まで繰り返す。待機中の各位置で、状態と継続は内側の開始時のものを保つ。
+* If the region has exited, the endpoint represents the return term under some `Ξ`. In particular, it preserves the entry color correspondence.
+* If this region is the innermost one executing, the endpoint represents the current position under some `Ξ`, with state `(J,|Ξ|,Main)`.
+* If an inner region is executing, the endpoint is the endpoint of that inner segment with the translated argument sequence suspended at entry appended.
+  Repeat this condition down to the innermost region. At each suspended position the state and continuation remain as at inner entry.
 
-**証明。** 区間内で同時に開いていた領域の最大数を、当該領域を含めて `d` とする。区間、入口の色、
-対の割当てを全て量化し、`d ≥ 1` に関して帰納する。直下の各区間の最大数はその区間自身から数えて
-`d−1` 以下である。従って既に終了した直下の各区間には第一の結論を適用でき、§8.3 の仮定が満たされる。
-`d = 1` ならこの仮定は空である。探索中に同じ区間を何度再現しても、その都度の入口の対を選んでよい。
-帰納の尺度は元の区間に関するものであり、翻訳側で行う探索の深さを数えていない。
+**Proof.** Let `d` be the maximum number of regions open simultaneously within the segment, including the region itself. Quantify over all segments, entry colors
+and pair assignments and induct on `d ≥ 1`. Each immediate child segment has a maximum, counting from that child itself,
+of at most `d−1`. Thus the first conclusion applies to every completed immediate child segment, satisfying the assumption of §8.3.
+At `d = 1` the assumption is vacuous. Regardless of how often a search replays a segment, we may choose the entry pairs afresh each time.
+The induction measure concerns the source segment and does not count search depth on the translated side.
 
-`h p′` の一歩で `p′ alloc ret ([],0,Main)` を得る。新鮮な領域の番地は入口にないので、これは
-`Ξ = ∅` で `X(p,[])` を表す。以後は直下の各区間を一つにまとめた位置列に沿って、次の移動を順に合成する。
-各移動の翻訳側の長さが、対応する元の根規則の歩数以上であることも同時に示す。
+One step from `h p′` gives `p′ alloc ret ([],0,Main)`. Because no address of the fresh region occurs at entry, this
+represents `X(p,[])` with `Ξ = ∅`. Then compose the following moves in order along the position sequence, treating each immediate child segment as one unit.
+At the same time show that the translated length of each move is at least the corresponding number of source root steps.
 
-1. 項 β と `fix` は一歩ずつ対応する。§8.1 の 0 歩の各行は有限回の β で対応し、
-   `Give(v,f::K)` の処理は一歩の β である。いずれも §8.2 の代入と構文上の移送により、同じ `Ξ` を使える。
-2. `Main` では目標にも経路の指定にも該当しない。割当て・書込みは §8.3 の場合 2 と同じく
-   `start None` または `k ()ᵇ` に更新後の状態を渡し、`Ξ` を保って `Give` に至る。
-   読出しは場合 3 と同じく、初期項を使うか、最後の書込み `w < j` に探索補題を使う。
-   後者では `l = j−1` とし、対象の対から得た開始関数と現在の `Ξ` を用いる。結論の `Ξ′` で
-   保存した継続も返された項も表現されるので、上限を `|Ξ′|` に変えた `Main` で `Give` に至る。
-   三操作とも、割当て関数の適用または対の射影に少なくとも一歩を使う。
-   この探索と §8.3 の場合 3 で選ぶのは書込み用の第一成分、§8.3 の場合 4 の副探索で選ぶのは読出し用の第二成分であり、
-   いずれも `–` を評価しない。
-3. 通常評価の位置で `runST p₀` に入るとする。型消去後の通常評価文脈は穴の右に項引数を並べた形である。
-   翻訳側でもその引数列と、位置に応じて §8.1 の表の追加引数を右に残す。帰納仮定の簡約列はこの全引数列を
-   付けたまま同じ歩数で行える。直下の領域が終了していれば、§8.2 の領域の出入りにより、外側の同じ `Ξ` で
-   返却項を穴に入れた位置を表す。終了していなければ、そこが区間の末尾であり、第三の結論を得る。
-   どちらも帰納仮定から当該区間分の歩数の下界を得る。
-4. 当該領域が終了する場合、最後の `Give(v,[])` で `ret v′ (J,|Ξ|,Main) ↠ v′` は非空の有限列である。
-   `v′ ∼Ξ v` だから第一の結論を得る。ここで `v′` 自身の評価は行わない。
+1. Term β and `fix` correspond step for step. Each 0-step row of §8.1 corresponds to finitely many β-steps,
+   and processing `Give(v,f::K)` takes one β-step. In each case substitution and syntactic transport from §8.2 let us reuse the same `Ξ`.
+2. In `Main` neither a target nor a path directive applies. As in case 2 of §8.3, allocation and writing
+   pass the updated state to `start None` or `k ()ᵇ`, reaching `Give` with `Ξ` unchanged.
+   As in case 3, a read uses the initial term or applies the search lemma to the last write `w < j`.
+   In the latter case take `l = j−1` and use the start function from the target pair and the current `Ξ`. Under the resulting `Ξ′`,
+   both the saved continuation and returned term are represented, so we reach `Give` in `Main` with the bound changed to `|Ξ′|`.
+   Each of the three operations takes at least one step to apply the allocation function or project a pair.
+   This search and case 3 of §8.3 select the first component for writes. The subsearch of case 4 in §8.3 selects the second component for reads.
+   Neither evaluates `–`.
+3. Suppose we enter `runST p₀` at an ordinary evaluation position. An erased ordinary evaluation context consists of term arguments to the right of the hole.
+   On the translated side retain those arguments on the right, plus the extra arguments in the table of §8.1 for that position. The reduction sequence given by induction
+   runs with all these arguments appended in the same number of steps. If the immediate child region has exited, region entry and exit (§8.2) give a representation under the same outer `Ξ`
+   of the position with the return term in the hole. Otherwise we are at the end of the segment and obtain the third conclusion.
+   In both cases induction gives the lower bound on steps for that segment.
+4. If the region exits, at the final `Give(v,[])` the reduction `ret v′ (J,|Ξ|,Main) ↠ v′` is a nonempty finite sequence.
+   Since `v′ ∼Ξ v`, the first conclusion follows. We do not evaluate `v′` itself here.
 
-各移動で位置列の残りは減る。途中で止める場合も、その時点までの長さの和を取れば第二または第三の結論を得る。
-従って帰納法が閉じる。□
+Each move shortens the remaining position sequence. Even when stopping partway, summing lengths up to that point yields the second or third conclusion.
+This completes the induction. □
 
-**収束の同値。** 閉じた公開項 `p : Unit` の最外部では、通常の項 β、`fix` と各 `runST` の区間に
-同じ合成を適用する。最外部で現れるアドレスは全て終了済みなので、対応する閉じた対をそのまま使える。
-有限の収束列なら、全区間が完了し、最後の通常の値の表現は §8.1 により有限回で値に達する。
-逆に元の側が収束しないなら、定理 1、§5.1、§6.1 により名前の選択を固定した消去後の無限列がある。
-任意の自然数 `n` についてその先頭 `n` 歩に上の合成を適用すれば、翻訳側には長さ `n` 以上の有限列がある。
-仮に翻訳側が `m` 歩で値になれば、決定性と値の停止性から長さ `m+1` の列は存在せず、矛盾する。
-従って §6.1 によって型付きの両側に戻すと `p ⇓ ⇔ pᵇ ⇓` である。□
+**Equivalence of convergence.** At the outermost level of a closed public term `p : Unit`, apply the same composition to ordinary term β, `fix` and each `runST` segment.
+Every address appearing at the outermost level is retired, so we can reuse the corresponding closed pair unchanged.
+For a finite converging sequence, every segment completes and by §8.1 the representation of the last ordinary value reaches a value in finitely many steps.
+Conversely, if the source does not converge, Theorem 1 and §§5.1 and 6.1 give an infinite erased sequence with name choices fixed.
+For every natural number `n`, applying the composition above to its first `n` steps gives a finite translated sequence of length at least `n`.
+If the translation reached a value in `m` steps, determinism and irreducibility of values would preclude a sequence of length `m+1`, a contradiction.
+Returning to both typed sides by §6.1 therefore gives `p ⇓ ⇔ pᵇ ⇓`. □
 
-### 8.5 文脈同値性の保存
+### 8.5 Preservation of contextual equivalence
 
-任意の閉じた旧型 `A`、旧閉項 `e ≈Ffix f : A`、公開文脈 `z:A ⊢ C : Unit` を取る。
-§6.2 により同じ旧文脈 `Cᵇ` を両方に使える。従って
+Take an arbitrary closed old type `A`, closed old terms `e ≈Ffix f : A` and public context `z:A ⊢ C : Unit`.
+By §6.2 we can use the same old context `Cᵇ` for both. Thus
 
 ```text
 C[e/z] ⇓  ⇔  Cᵇ[e/z] ⇓  ⇔  Cᵇ[f/z] ⇓  ⇔  C[f/z] ⇓
 ```
 
-となる。両端の同値は §8.4、中央だけが旧言語の仮定である。これで定理 3 を得る。□
+The outer equivalences follow from §8.4. Only the middle one uses the old-language hypothesis. This proves Theorem 3. □
 
-**系 4 の証明。** 旧型 `A` の `FST` 閉項 `p` に対して、`Ffix` 閉項 `q ≔ pᵇ : A` を取る。
-任意の公開観測文脈 `C` で `C[p/z]` と `C[pᵇ/z]` をそれぞれ翻訳すると、旧項上で翻訳が恒等なので両方とも `Cᵇ[pᵇ/z]` になる。
-従って §8.4 より `p ≈FST q` である。再実行に伴う計算量や共有の保存は主張していない。□
+**Proof of Corollary 4.** For a closed `FST` term `p` of old type `A`, take the closed `Ffix` term `q ≔ pᵇ : A`.
+In any public observation context `C`, translating `C[p/z]` and `C[pᵇ/z]` gives `Cᵇ[pᵇ/z]` in both cases because translation is the identity on old terms.
+Thus §8.4 yields `p ≈FST q`. We claim no preservation of computational cost or sharing under replay. □
 
-## 9. 先行研究との関係
+## 9. Related work
 
-* [Timany ほか、POPL 2018](https://cs.au.dk/~timany/publications/files/2018_POPL_st_monad.pdf) の図 2・3 と定理 1.1 は、
-  値呼びの体系での個々の文脈等式・精緻化と状態独立性を扱う。本稿では領域ごとにヒープを持たせ、
-  名前呼びで結果を要求しない継続も扱った。
-* [Jacobs・Devriese・Timany、OOPSLA 2022](https://cs.au.dk/~timany/publications/files/2022-oopsla-purity-of-ST.pdf)
-  の §1、§8 は、状態渡しへの逆翻訳と、その結果を構文的に型の付く文脈に戻す問題を区別する。
-  同論文の完全抽象性定理は値呼びの再帰を持つ単純型付き言語が比較元であり、比較元にも System F の多相性を加える場合は
-  同論文 §8 の研究課題である。本稿では名前呼びの下で、セルの内容を共通の型に埋め込まずに継続を再実行する。
-* [Koppel・Scherer・Solar-Lezama、ICFP 2018](https://doi.org/10.1145/3236771) は過去の実行を再現して
-  限定継続を扱う。本稿で再実行するのはセルの割当て時に受け取った継続である。§8.3 では特に、
-  参照自体が格納・読出しを経た場合に、目標時点より前の操作だけへの再帰で十分なことを示した。
+* Figures 2 and 3 and Theorem 1.1 of [Timany et al., POPL 2018](https://cs.au.dk/~timany/publications/files/2018_POPL_st_monad.pdf)
+  address individual contextual equations, refinements and state independence in a call-by-value system. We give each region its own heap
+  and also handle call-by-name continuations that do not demand their results.
+* [Jacobs, Devriese and Timany, OOPSLA 2022](https://cs.au.dk/~timany/publications/files/2022-oopsla-purity-of-ST.pdf)
+  distinguish in §§1 and 8 between back-translation to state passing and recovering a syntactically well-typed context from its result.
+  Their full abstraction theorem takes a simply typed call-by-value language with recursion as its source. Adding System F polymorphism to the source as well
+  is an open question in their §8. Here we replay continuations under call by name without embedding cell contents into a common type.
+* [Koppel, Scherer and Solar-Lezama, ICFP 2018](https://doi.org/10.1145/3236771) replay past executions to handle
+  delimited continuations. We replay the continuation received at cell allocation. In particular, §8.3 shows that
+  even when the reference itself has been stored and read, recursion targeting only operations before the target time suffices.

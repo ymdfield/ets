@@ -2,8 +2,9 @@ import Languages.SystemFC.LocalState.Store.Substitution
 import Languages.SystemFC.LocalState.Typing.Uniqueness
 import Languages.SystemFC.Safety.Constructors.Iota
 
-/-! 評価経路では型変数だけが開いている。型抽象内で確保した位置は
-本体の深さで検査し、分岐では選択された枝の引数列だけを代入する。 -/
+/-! Only type variables are open along evaluation paths. Check locations allocated inside type
+abstractions at body depth. In case analysis substitute only the selected branch's argument
+sequence. -/
 namespace Languages.SystemFC.WithST
 open ETS ETS.Binding Languages.SystemFC.ST ST.Runtime
 open Base (appInv lamInv tabsInv tappInv cabsInv cappInv binInj kindVar substId)

@@ -1,7 +1,7 @@
 import Languages.SystemFC.Consistency
 import Languages.SystemFC.Safety.Typing.Types
 
-/-! 付録 F.2。型書換えの代入、role の変更、反射推移閉包。 -/
+/-! Appendix F.2. Substitution, role changes and reflexive transitive closure for type rewriting. -/
 namespace Languages.SystemFC
 open ETS Base Role Relation
 
@@ -9,7 +9,7 @@ section
 variable {E : Syntax} [Decl E E]
 variable {g : Parameter E} {n p m : Nat} {r s : Role} {a b c : Ty E n}
 
-/-- 補題37。公理の適用時には、二つの代入を合成する。 -/
+/-- Lemma 37. Compose two substitutions when applying an axiom. -/
 theorem TypeRed.substitute (h : TypeRed g a r b) (σ : Fin n → Ty E m) :
     TypeRed g (substTy σ a) r (substTy σ b) := by
   induction h generalizing m with
@@ -30,7 +30,7 @@ theorem Role.Subrole.trans {t : Role} (rs : r.Subrole s) (st : s.Subrole t) : r.
     · exact .inr (.inl rfl)
   · exact st
 
-/-- 補題39。型定数の role 列に従う書換えは R から P へだけ弱められる。 -/
+/-- Lemma 39. Rewriting along a type constant's role sequence admits weakening only from R to P. -/
 theorem TypeRed.weaken (h : TypeRed g a r b) (le : r.Subrole s) : TypeRed g a s b := by
   induction h with
   | refl => exact .refl
@@ -148,7 +148,7 @@ theorem TypeRed.appInvN (good : GoodAxioms g) {x : Ty E n}
     · rw [hr] at le; simp [Role.Subrole] at le
     · cases e.trans h
 
-/-- 補題40。newtype でも公理の引数がまだ揃わない接頭部は分解できる。 -/
+/-- Lemma 40. Even for a newtype, a prefix lacking some axiom arguments can be decomposed. -/
 theorem TypeRed.spine (good : GoodAxioms g) {h : TyConst E}
     {xs : Fin p → Ty E n} (red : TypeRed g (tyApps h xs) R b)
     (rigid : ∀ j k rs, h = newTy j → g.nt j = some (k,rs) → p < rs.length) :
@@ -275,7 +275,8 @@ theorem ValueType.args {h : TyConst baseSyntax} {xs : Fin p → Ty baseSyntax n}
     rw [appsSucc] at v ⊢
     exact .app (ih v.left _)
 
-/-- 補題45。値型に対する書換えは値型を保つ。逆向きにも先頭を特定できる。 -/
+/-- Lemma 45. Rewriting a value type preserves value types. The head can also be identified
+backward. -/
 theorem TypeRed.valueHead (good : GoodAxioms g) (red : TypeRed g a R b) (v : ValueType a) :
     ValueType b ∧
     (∀ h p (ys : Fin p → Ty baseSyntax n), b = tyApps h ys →
@@ -334,7 +335,7 @@ theorem TypeRedSteps.valueHead (good : GoodAxioms g) (red : TypeRedSteps g a R b
     exact ⟨w,fun j p ys e => (l j p ys e).elim (ih.2.1 j p),
       fun k y e => (r k y e).elim (ih.2.2 k)⟩
 
-/-- 補題46。共通の書換え先を介して値型の先頭を比較する。 -/
+/-- Lemma 46. Compare value type heads via a common reduct. -/
 theorem TypeJoin.consistent (good : GoodAxioms g) (j : TypeJoin g a R b) :
     TypeConsistent a b := by
   obtain ⟨t,l,r⟩ := j

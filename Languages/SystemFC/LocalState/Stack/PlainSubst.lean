@@ -1,7 +1,8 @@
 import Languages.SystemFC.LocalState.Lifetime.Visibility
 
-/-! 位置の照合と同時代入。宣言が参照する先頭 k 個の変数だけに
-代入を制限する。束縛子の下では、制限した代入像が一様に弱化される。 -/
+/-! Location matching and simultaneous substitution. Restrict substitution to the first k
+variables referenced by the declaration. Under binders, weaken the restricted substitution
+images uniformly. -/
 namespace Languages.SystemFC.WithST
 open ETS ETS.Binding Languages.SystemFC.ST ST.Runtime
 local notation "S" => (SystemFC.ops ⊕ₛ WithST.ops)

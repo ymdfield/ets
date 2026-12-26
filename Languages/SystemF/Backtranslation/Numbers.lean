@@ -1,8 +1,9 @@
 import Languages.SystemF.Backtranslation.Operations
 import Languages.SystemF.Backtranslation.Prefix
 
-/-! Church 数の反復は、各段階で頭部簡約に沿って逆向きに閉じた述語を保つ。
-比較の正しさは選ばれた枝に達した時点までを述べ、枝の収束を要求しない。 -/
+/-! Church numeral iteration preserves predicates closed backward under head reduction at each
+stage. Comparison correctness extends only to reaching the chosen branch, without requiring
+its convergence. -/
 namespace Languages.SystemF.WithST.NoStrict
 open ETS ETS.Binding ST.Erased Replay
 local infixl:70 " ◃ " => Untyped.app
@@ -104,7 +105,8 @@ theorem equalNumber_spec {a b x y} (hx : Numeral a x) (hy : Numeral b y) :
     exact fun u v => (beta₂ σ (V 3) u v).steps
 end
 
-/-- 参照の三成分は、読書きの関数や格納値を評価せずに取り出せる。 -/
+/-- Extract all three reference components without evaluating the read or write functions or the
+stored value. -/
 def Fields (x id rd wr : Expr) :=
   ∀ c : Expr, Head (x ◃ c) (c ◃ id ◃ rd ◃ wr)
 
@@ -146,7 +148,8 @@ theorem compareRefs_spec {a b x y i j r w r' w'}
   exact Choice.before (h.trans ((left c).trans (t.trans ((right d).trans (v j r' w')))))
     (equalNumber_spec hi hj)
 
-/-- 比較の根規則が選ぶ分岐と、番地だけを比較する逆翻訳の分岐が一致する。 -/
+/-- The comparison root rule selects the same branch as the back-translation comparing addresses
+alone. -/
 theorem comparison {z : State} {A next r i t j} {x y a b rd wr rd' wr'}
     (E : Ctx WithST.dyn.Frame .eval .eval)
     (ok : OK WithST .eval z A)

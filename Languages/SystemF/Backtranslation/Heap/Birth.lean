@@ -1,7 +1,8 @@
 import Languages.SystemF.Backtranslation.Heap.Cells
 
-/-! 割当て時の継続と初期項を持つ参照。再開関数の展開式を保持することで、
-その関数自身の正しさを仮定せずに、任意の新しい印で割当て直後に戻れる。 -/
+/-! A reference carrying the allocation-time continuation and initial term. Keeping the unfolding
+equation for the restart function lets us return to just after allocation with any fresh mark
+without assuming the function's correctness. -/
 namespace Languages.SystemF.WithST.NoStrict.Replay
 open ETS ETS.Binding ST.Erased
 local infixl:70 " ◃ " => Untyped.app
@@ -25,8 +26,8 @@ def Restart (x k pos addr tab s : Expr) :=
     (k ◃ refTerm pos addr x s mark put get ◃ (inc ◃ pos) ◃ (inc ◃ addr)
       ◃ (replace ◃ tab ◃ addr ◃ pos))
 
-/-- `born` の継続は印を付ける前のものであり、参照そのものを含まない。
-このため、再開関数を一回展開した結果にも同じ条件を直接適用できる。 -/
+/-- The continuation in `born` predates marking and excludes the reference itself. Thus the same
+condition applies directly after unfolding the restart function once. -/
 def born (j i : Nat) (last : Nat → Nat) (K X : Family (Index I) 0) : Copies I :=
   fun a W u y => ∃ pos addr x k tab s mark put get,
     Numeral j pos ∧ Numeral i addr ∧ Table last tab ∧ Restart x k pos addr tab s ∧

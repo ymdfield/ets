@@ -1,9 +1,10 @@
 import Languages.SystemF.API.ST.Erasure
 
-/-! Moggi & Sabry (2001) §6.1 図6 の成功する評価を、通常評価と ST 実行の
-小ステップで表す。`run` は局所ストアを持ち、領域番号の供給だけが評価全体を通る。
-GHC.STRef の関数定義は `STRef` にパターン照合してから `ST` を返す。
-図6の `getST` と `setST` は引数を評価せずにアクションを構成する。 -/
+/-! Express successful evaluation in Moggi & Sabry (2001), §6.1, Figure 6, as small steps of
+ordinary evaluation and ST execution. Each `run` holds a local store; only the region ID
+supply threads through the entire evaluation. GHC.STRef functions match on `STRef` before
+returning `ST`. In Figure 6, `getST` and `setST` construct actions without evaluating their
+arguments. -/
 namespace Languages.SystemF.ST.Erased
 open ETS ETS.Binding
 
@@ -89,8 +90,8 @@ def fill : ∀ {i j}, Frame i j → Config i → Config j
   | _, _, .eqRight r i, (n,e) => (n,eqSTRef (loc r i) e)
   | _, _, .seqFirst y, (n,e) => (n,seq e y)
 
-/-- Data.STRef の `let x' = f x in x' seq writeSTRef ref x'` では、
-名前呼びによる let の展開で `f x` が二か所に現れる。 -/
+/-- Expanding the let by name in Data.STRef's `let x' = f x in x' seq writeSTRef ref x'` produces
+two occurrences of `f x`. -/
 def update (beforeWrite : Term 1 → Term 1 → Term 1) (ref f : Expr) : Expr :=
   let x := ap (Untyped.subst Fin.elim0 f) (Untyped.var 0)
   let write := ap (ap (op .writeSTRef) (Untyped.subst Fin.elim0 ref)) x
@@ -112,7 +113,8 @@ inductive Root (Final : ∀ i, Config i → Prop) : ∀ i, Config i → Config i
   | write (n r i x) :
     Root Final .eval (n,writeSTRef (loc r i) x)
       (n,bindM (setRef (loc r i) x) (Untyped.lam (ap (op .pure) (op .unitVal))))
-  /-- 図6の位置は番地 `i`。比較用の領域番号 `t` はストアの選択に用いない。 -/
+  /-- The location in Figure 6 is address `i`. The region ID `t` is for comparison, not store
+  selection. -/
   | get (n r) (h : Heap 0) (i : Fin h.1) (t) :
     Root Final (.exec r) (n,h,getRef (loc t i)) (n,h,ret (h.2 i))
   | set (n r) (h : Heap 0) (i : Fin h.1) (t x) :

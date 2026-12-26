@@ -1,7 +1,7 @@
 import Languages.SystemF.Backtranslation.Heap.Birth
 
-/-! 局所ヒープと再実行の履歴。各番地の最終格納位置は同じ参照への格納を指し、
-その位置における項の表現がヒープの項に一致する。 -/
+/-! Local heap and replay history. Each address's last store position points to a store to that
+reference, and the term representation there matches the heap term. -/
 namespace Languages.SystemF.WithST.NoStrict.Replay
 open ETS ETS.Binding ST.Erased
 local infixl:70 " ◃ " => Untyped.app

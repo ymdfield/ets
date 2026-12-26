@@ -1,8 +1,9 @@
 import Languages.SystemF.Backtranslation.Handler
 
-/-! §8.2。`Layout` は消去後の各出現に、許される旧項の集合を与える。
-同じ番地でも出現ごとに集合を選べる。添字 `I` は外側の領域での印の指定を含み、
-内側の計算が返るまで固定する。構文への色の追加は必要ない。 -/
+/-! §8.2. `Layout` assigns a set of admissible old terms to each erased occurrence. Occurrences of
+the same address may use different sets. Index `I` includes the outer region's marking
+specification and stays fixed until the inner computation returns. No syntax coloring is
+needed. -/
 namespace Languages.SystemF.WithST.NoStrict.Replay
 open ETS ETS.Binding ST.Erased
 local infixl:70 " ◃ " => Untyped.app
@@ -48,7 +49,8 @@ theorem of_back {y : Term m} (h : Back translation x y) :
   | fix => exact ⟨_,.fix,fun _ => rfl⟩
   | prim p h => exact ⟨_,.prim p h,fun _ => rfl⟩
 
-/-- 参照一個の出現についての写像を、同じ添字の関係で項全体に延長する。 -/
+/-- Extend a map on individual reference occurrences to entire terms via the relation at the same
+index. -/
 theorem transport (h : Layout A x P) (R : I → B → Prop)
     (move : ∀ {r i U}, A r i U → ∃ T, D r i T ∧ ∀ {a b y}, R a b → U a y → T b y) :
     ∃ Q, Layout D x Q ∧ ∀ {a b y}, R a b → P a y → Q b y := by

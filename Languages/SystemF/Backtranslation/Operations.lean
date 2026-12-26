@@ -1,7 +1,8 @@
 import Languages.SystemF.Backtranslation.Terms
 
-/-! §6.2 の操作を旧言語の閉項として記述する。読書きは参照に含まれる
-継続渡しの関数を呼ぶ。非正格更新は読出しの継続で更新項を格納する。 -/
+/-! Express the operations of §6.2 as closed old-language terms. Reads and writes call
+continuation-passing functions in the reference. A non-strict update stores the update term in
+the read continuation. -/
 namespace Languages.SystemF.WithST.NoStrict
 open ETS ETS.Binding
 private abbrev F := WithFix.parts
@@ -60,7 +61,8 @@ def writeAction : T :=
 def operation {m} (q : T) : Tm Fix.ops 2 m :=
   tapp (tapp (SystemF.subst Fin.elim0 Fin.elim0 q) (X 0)) (X 1)
 
-/-- `update` の非正格な枝と同じく、参照の式を読出しと書込みの両方に置く。 -/
+/-- As in the non-strict branch of `update`, include the reference expression in both read and
+write. -/
 def modifyAction : T :=
   tabs (tabs (lam (cell (X 0) (X 1)) (lam (X 1 ⇒ₜ X 1)
     (tapp (operation bindAction) (unit 2) ·ₐ (operation readAction ·ₐ var 0) ·ₐ

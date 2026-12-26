@@ -1,7 +1,8 @@
 import Languages.SystemF.Safety.Store
 
-/-! 消去後の終了形から、型抽象・型適用・関数位置の評価を復元する。
-`pure` の引数を含む非正格な引数の評価は要求しない。 -/
+/-! Reconstruct evaluation of type abstractions, type applications and function positions from
+erased final forms. Do not demand evaluation of non-strict arguments, including the argument
+of `pure`. -/
 namespace Languages.SystemF.WithST.Demand
 open ETS ETS.Binding Languages.SystemF.ST ST.Runtime Instrumented
 open ST.Erased (Expr erase)
@@ -65,8 +66,8 @@ private theorem stable {i} (e : Tree syntaxST.container i) : Stable e := by
       | (erw [Erased.liftTypes (m := m) σ (fun _ => 0) 1]; exact ih false (bd.2 false) _)
       | (erw [Erased.liftTypes (m := m) σ (fun _ => 1) 0]; exact ih () (bd.2 ()) _)
 
-/-- 成功時には同じ消去結果を返し、失敗時には有限のエラー導出を返す。
-この区間では領域も位置も生成しない。 -/
+/-- Return the same erasure on success and a finite error derivation on failure. This segment
+generates neither regions nor locations. -/
 def Restored (e : Term L n) : Prop :=
   Fault L (.eval e) [] ∨
     ∃ k, n ≤ k ∧ ∃ v : Term L k, Eval L e [] v ∧ observe v = observe e ∧ boundary v
@@ -132,7 +133,7 @@ private def Goal (p : Phase) (i : Erased.Mode) (x : Erased.Config i)
   p = .begin → ∀ s, (⟨i,x⟩ : Sigma Erased.Config) = ⟨.eval,s,observe e⟩ →
     boundary e → value (observe e) = true → Restored e
 
-/-- 消去後の通常評価が開始時点で終了形の場合。型付けの仮定は不要。 -/
+/-- Ordinary evaluation already in final form after erasure. No typing hypothesis is needed. -/
 theorem restore_value {e : Term L n} {z}
     (t : Requests record .begin .eval (s,observe e) a z b l m)
     (bd : boundary e) (v : value (observe e) = true) : Restored e := by
@@ -205,8 +206,8 @@ private theorem pure_of_action {r : Fin L.regions} {e : Term L n} (act : Action 
   | pure T x => exact ⟨T,x,rfl⟩
   | _ => exact Bool.noConfusion (show false = true from v)
 
-/-- 消去後の ST 実行の終了形。通常評価から受け取る型変数の個数と
-アクションの状態型を検査し、成功時にはストアをそのまま返す。 -/
+/-- Final forms of erased ST execution. Check the number of type variables received from ordinary
+evaluation and the action's state type. Return the store unchanged on success. -/
 theorem restore_pure (r : Fin L.regions) (g : Heap L n) {e : Term L n} {h z}
     (t : Requests record .begin (.exec (L.name r)) (s,h,observe e) a z b l m)
     (bd : boundary e) (v : ready (.exec (L.name r)) (s,h,observe e) = true) :

@@ -1,14 +1,15 @@
 import ExtensibleTypeSystem.Libraries.Scoped
 
 /-!
-カテゴリーごとに参照できる変数種を指定する。例えば、型は型変数だけを、
-等式の証拠は型変数と証拠変数を、項はさらに項変数を参照する。
-変数を持たないカテゴリーにも子を置ける。
+Specify the variable sorts visible to each category. For example, types see only type
+variables, equality evidence also sees evidence variables, and terms additionally see term
+variables. Even categories without variables may have children.
 -/
 namespace ETS.Binding
 
-/-- `sees s v` は `s` の構文に `v` の変数が現れ得ることを表す。
-`self` は変数自身の構文を、`trans` はその変数に代入する構文のスコープを保証する。 -/
+/-- `sees s v` means that variables of sort `v` may occur in syntax of category `s`. `self`
+ensures that a variable itself is valid syntax; `trans` ensures that syntax substituted for it
+is in scope. -/
 structure Visibility (C : Type) where
   sees : C → C → Prop
   self : ∀ {s v}, sees s v → sees v v
@@ -19,7 +20,7 @@ variable {C : Type} (V : Visibility C)
 
 abbrev Scope (s : C) := ∀ v, V.sees s v → Nat
 
-/-- 子位置では参照できる種類を絞り、種類ごとに任意個の変数を束縛できる。 -/
+/-- A child position may restrict visible sorts and bind any number of variables of each sort. -/
 structure Slot (s : C) where
   child : C
   bind : V.Scope child
@@ -50,7 +51,8 @@ def ren : A.Action V.Ren where
 
 abbrev rename (f : V.Ren s γ δ) := (V.ren A).run f
 
-/-- 既存の変数の像は子の束縛数だけ弱化し、新しい変数は末尾の変数に移す。 -/
+/-- Weaken the images of existing variables by the child's binder counts and map new variables to
+the trailing variables. -/
 def sub : A.Action (V.Sub A) where
   image f x := f _ x.1.down x.2
   lift := fun {_ _ δ} q f v h => Fin.addCases

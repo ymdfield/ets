@@ -1,7 +1,7 @@
 import Languages.SystemFC.Safety.Substitution.Evidence
 
-/-! 枝の文脈を型・証拠・項の順に展開する。三つの参照関数を計算し、
-外側の環境に対する代入が枝の文脈の整形式性を保つことを示す。 -/
+/-! Expand branch contexts in type, evidence and term order. Compute the three lookup functions
+and show that substitution for the outer environment preserves branch context well-formedness. -/
 namespace Languages.SystemFC.Base
 open ETS ETS.Binding Kind
 variable {E : Syntax} {n u m p v w b c d a : Nat}
@@ -157,8 +157,8 @@ theorem blockSupports (Γ : Env E n u m) (ks : Fin b → Kind)
       | zero => rfl
       | succ b ih => exact (t ..).trans (ih _)
 
-/-- 項の代入に必要な局所宣言の対応。束縛子の下で対応を持ち上げ、
-型と等式証拠にも同じ代入を適用する。 -/
+/-- Correspondence of local declarations for term substitution. Lift the correspondence under
+binders and apply the same substitution to types and equality evidence. -/
 class SubstRules (D : IC (Judgment E)) where
   stores : ∀ {n u m p v w}, Env E n u m → Env E p v w → (Fin n → Ty E p) → Prop
   lift : ∀ {n u m p v w b c d} {Γ : Env E n u m} {Δ : Env E p v w} {σ}

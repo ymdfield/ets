@@ -1,8 +1,8 @@
 import Languages.SystemFC.LocalState.Typing.Static
 import Languages.SystemFC.Safety.Rewriting.Completeness
 
-/-! 型書換えで `ST` と `STRef` の状態引数を名目的に比較する。
-`stateEq` と `resultEq` では書換えの分解を用い、公開の等式証拠は生成しない。 -/
+/-! Compare state arguments of `ST` and `STRef` nominally by type rewriting. For `stateEq` and
+`resultEq`, decompose rewrites without generating public equality evidence. -/
 namespace Languages.SystemFC.WithST
 open ETS Languages.SystemFC.ST ST.Runtime Role Kind
 variable {g : WithPrelude source} {n m : Nat} {s t A B : Ty ops n}

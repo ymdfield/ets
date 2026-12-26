@@ -1,8 +1,8 @@
 import Languages.SystemFC.LocalState.Typing.Regularity
 import Languages.SystemFC.Safety.Preservation.Casts
 
-/-! キャスト簡約の前提と型付けの照合。実行の結果型は、同じストア宣言で
-型付けしたアクションの結果型から決まる。 -/
+/-! Match cast reduction premises against typing. The result type of execution is determined by
+that of the action typed under the same store declaration. -/
 namespace Languages.SystemFC.WithST
 open ETS Languages.SystemFC.ST ST.Runtime
 variable {g : WithPrelude source} {n u m : Nat} {Γ : Env ops n u m}

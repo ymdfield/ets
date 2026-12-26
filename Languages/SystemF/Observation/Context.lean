@@ -1,8 +1,9 @@
 import Languages.SystemF.Safety.Fix
 import Languages.SystemF.Safety.Progress
 
-/-! §3 の観測は閉項の収束。自由変数一つの公開項を文脈とし、出現回数も
-束縛子の深さも制限しない。型消去後の評価文脈 `Ctx` とは区別する。 -/
+/-! §3 observes convergence of closed terms. Contexts are public terms with one free variable and
+unrestricted occurrence count and binder depth. Distinguish them from evaluation contexts
+`Ctx` after type erasure. -/
 namespace Languages.SystemF
 open ETS ETS.Binding ST.Erased
 
@@ -17,7 +18,8 @@ end WithFix
 
 namespace WithST
 
-/-- 項変数の束縛子の下へ閉項を移す。後から外側の変数を置換しても閉項は変わらない。 -/
+/-- Move a closed term under a term variable binder. Subsequent substitution for outer variables
+leaves it unchanged. -/
 abbrev lift (m : Nat) (x : Expr) : Term m := Untyped.subst Fin.elim0 x
 
 theorem lift_zero (x : Expr) : lift 0 x = x := by
@@ -100,13 +102,13 @@ theorem embed_typed {e A} (h : OK WithFix () e A) : Typed (ι e) (ι A) := by
   rw [show ι ∘ (Fin.elim0 : Env Fix.ops 0 0) = Fin.elim0 from funext fun i => nomatch i] at t
   exact source_iff.mpr t
 
-/-- §3 定理3。両辺の評価と観測型はそれぞれの言語で定める。 -/
+/-- §3, Theorem 3. Each language determines its own evaluation and observation type. -/
 def ContextualPreservation :=
   ∀ (A : Ty Fix.ops 0) (e f : Closed Fix.ops),
     OK WithFix () e A → OK WithFix () f A → WithFix.Contextual A e f →
     Contextual (ι A) (ι e) (ι f)
 
-/-- §3 系4。型にだけ制限を課し、項の内部では公開 API をすべて許す。 -/
+/-- §3, Corollary 4. Restrict only the type; allow all public APIs inside the term. -/
 def OldDefinability :=
   ∀ (A : Ty Fix.ops 0) (p : Closed source), Typed p (ι A) →
     ∃ q : Closed Fix.ops, OK WithFix () q A ∧ Contextual (ι A) p (ι q)

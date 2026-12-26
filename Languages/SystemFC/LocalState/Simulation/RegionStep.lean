@@ -1,8 +1,8 @@
 import ExtensibleTypeSystem.Libraries.Simulation
 import Languages.SystemFC.LocalState.Simulation.RegionRelation
 
-/-! 番号の対応を保つ一歩の模倣。片側だけで評価する `runST` では、
-その計算を最後まで進めてから対応を回復する。 -/
+/-! One-step simulation preserving the ID correspondence. For a one-sided `runST`, complete that
+computation before restoring the correspondence. -/
 namespace Languages.SystemFC.WithST.Erased
 open ETS ETS.Binding ETS.Fresh Term
 variable {W V : Names} {x y a b : Expr}

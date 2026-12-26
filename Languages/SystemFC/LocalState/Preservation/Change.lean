@@ -1,7 +1,8 @@
 import Languages.SystemFC.LocalState.Preservation.ExecRoot
 
-/-! 紙面 §6 の外側のフレーム。領域の終了だけは発行済みの名前が変わるが、
-終了する領域は外側の文脈にない。実行判断では中断したストアも文脈に含める。 -/
+/-! Outer frames of paper proof §6. Only region exit changes issued names, but the exiting region
+is absent from the outer context. In execution judgments include the suspended store in the
+context as well. -/
 namespace Languages.SystemFC.WithST
 open ETS ETS.Binding Languages.SystemFC.ST ST.Runtime
 variable {g : WithPrelude source} {n j r : Nat} {Γ : Env ops n 0 0}

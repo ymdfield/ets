@@ -1,7 +1,8 @@
 import Languages.SystemFC.LocalState.Progress.Canonical
 
-/-! 値の型は全称型、または表現書換えで先頭が変わらない定数への適用である。
-キャスト前後の引数の個数と全称型の kind は共通の書換え先で比較する。 -/
+/-! A value's type is universal or an application headed by a constant stable under
+representational rewriting. Compare argument counts and universal kinds before and after a
+cast at a common reduct. -/
 namespace Languages.SystemFC.WithST
 open ETS Languages.SystemFC.ST ST.Runtime Role
 open Base (binApps appsInj binInj allInj)

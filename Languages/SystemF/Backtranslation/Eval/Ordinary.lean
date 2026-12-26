@@ -1,7 +1,7 @@
 import Languages.SystemF.Backtranslation.Eval.Inspect
 
-/-! 通常評価の帰納法。評価位置に降りるだけのときは項の大きさを、
-両側で一歩以上進んだときは要求する歩数を減らす。 -/
+/-! Induction on ordinary evaluation. Decrease term size when merely descending to an evaluation
+position, and the requested step count when both sides take at least one step. -/
 namespace Languages.SystemF.WithST.NoStrict.Replay
 open ETS ETS.Binding ST.Erased
 local infixl:70 " ◃ " => Untyped.app

@@ -1,9 +1,9 @@
 import ExtensibleTypeSystem
 
 /-!
-上限付きカウンターの例。`n : b` は `n ≤ b` を表す。基盤の一歩は正の
-カウンターを一つ減らす。フレームは両辺に一を加える。API は公開した
-開始値のいずれかを選び、そこから指定した値への一歩を追加する。
+A bounded counter. `n : b` means `n ≤ b`. A base step decrements a positive counter by one. A
+frame adds one to both sides. An API selects one of the exposed starting values and adds a
+step from it to a specified value.
 -/
 namespace Languages.Counter
 open ETS
@@ -12,7 +12,7 @@ abbrev Signature := List Nat
 abbrev Semantics (s : Signature) := List (Fin s.length × Nat)
 abbrev Extension := Sigma Semantics
 
-/-- 依存先を先に含め、同一の署名と遷移表の組を一度だけ採用する。 -/
+/-- Include dependencies first, admitting each pair of signature and transition table only once. -/
 def combine (xs ys : List Extension) := (xs ++ ys).eraseDups
 scoped infixl:65 " ⊞ " => combine
 

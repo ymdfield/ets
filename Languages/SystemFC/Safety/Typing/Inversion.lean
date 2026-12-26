@@ -1,7 +1,7 @@
 import Languages.SystemFC.System
 
-/-! 基盤の導出の最終規則を反転する。子のスコープを移す等式は
-構文の一部ではないので、子の比較では元のスコープに戻す。 -/
+/-! Invert the last rule of a base derivation. Equalities transporting child scopes are not part
+of syntax, so return to original scopes when comparing children. -/
 namespace Languages.SystemFC.Base
 open ETS ETS.Binding Judgment Kind Role
 
@@ -34,7 +34,8 @@ theorem allInj {k l : Kind} {a b : Ty E (n+1)}
 section
 variable [Decl E E]
 
-/-- 拡張規則が導ける結論。子が拡張構文でも最外構文が FC なら FC の規則を反転する。 -/
+/-- Possible conclusions of extension rules. Invert FC rules for FC outer syntax even when
+children use extension syntax. -/
 def Foreign : Judgment E → Prop
   | .valid (.localDecl ..) | .extra .. => True
   | .kind _ a _ => Tree.isExtra a
@@ -42,8 +43,9 @@ def Foreign : Judgment E → Prop
   | .has _ e _ => Tree.isExtra e
   | _ => False
 
-/-- 静的規則の合成について、FC 規則の包含と、拡張による結論の制約をともに要求する。
-規則集合 D から宣言表が決まり、反転後の前提も D の導出である。 -/
+/-- Static rule composition requires inclusion of FC rules and restrictions on extension
+conclusions. Rule set D determines the declaration table, and premises recovered by inversion
+are also derivations in D. -/
 class CoreRules (D : IC (Judgment E)) (g : outParam (Parameter E)) : Prop where
   intro : ∀ {j}, IC.Last D (IC.collect (typing (env := g))) j → Derives D j
   invert : ∀ {j}, Derives D j → ¬ Foreign j → IC.Last D (IC.collect (typing (env := g))) j

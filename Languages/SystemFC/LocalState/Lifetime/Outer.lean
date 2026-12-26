@@ -1,7 +1,7 @@
 import Languages.SystemFC.LocalState.Lifetime.Return
 
-/-! 終了時に外側のフレームは書き換えない。その文脈に終了する領域の
-宣言がなければ、型注記、証拠、未評価の項を `retire` が固定する。 -/
+/-! Exit does not rewrite outer frames. If their context has no declaration for the exiting
+region, `retire` fixes type annotations, evidence and unevaluated terms. -/
 namespace Languages.SystemFC.WithST
 open ETS ETS.Binding Languages.SystemFC.ST ST.Runtime Kind Role
 local notation "S" => (SystemFC.ops ⊕ₛ WithST.ops)

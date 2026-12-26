@@ -1,8 +1,8 @@
 import ExtensibleTypeSystem.Libraries.Noninterference
 import Languages.SystemF.Observation.Context
 
-/-! §5.1。呼出し元のヒープは評価フレームの引数であり、通常評価の引数には
-含まれない。外側へ制御が戻るまで、根の観測記録も含めて同じ区間を再現する。 -/
+/-! §5.1. The caller's heap is an argument of the evaluation frame, not of ordinary evaluation.
+Replay the same segment, including root observations, until control returns to the outside. -/
 namespace Languages.SystemF.WithST
 open ETS ST.Erased
 
@@ -10,8 +10,8 @@ variable {A : Type} {record : ∀ i, Config i → Config i → A → A} {a b : A
   {j : Mode} {x : State} {z : Config j}
 local notation "inside" => plug (C := WithST.dyn.Config) (Frame := WithST.dyn.Frame) WithST.dyn.fill
 
-/-- 長さ `n` より短いどの接頭列も値で終わらない間は、外側の有限列が
-ちょうど通常評価の有限列に一致する。最後の一歩で値に達してもよい。 -/
+/-- Provided no prefix shorter than `n` ends in a value, the outer finite sequence coincides
+exactly with a finite ordinary evaluation sequence. The last step may reach a value. -/
 theorem noninterference {n : Nat} (E : Ctx WithST.dyn.Frame .eval j)
     (pending : ∀ l, l < n → ∀ y c, WithST.dyn.Segment record .eval l x a y c →
       Demand.value y.2 = false) :
@@ -20,7 +20,7 @@ theorem noninterference {n : Nat} (E : Ctx WithST.dyn.Frame .eval j)
   Dynamics.Segment.context_iff (D := WithST.dyn) (fun i x => Demand.ready i x = false)
     (fun {_ _} f {_} => Demand.wrap_pending f) (fun f p t => Demand.invert f t p) E pending
 
-/-- 同じ通常評価を中断中のヒープが異なる任意の文脈で再現する。 -/
+/-- Replay the same ordinary evaluation in any context with different suspended heaps. -/
 theorem replay {n : Nat} {k : Mode} (E : Ctx WithST.dyn.Frame .eval j)
     (F : Ctx WithST.dyn.Frame .eval k)
     (pending : ∀ l, l < n → ∀ y c, WithST.dyn.Segment record .eval l x a y c →

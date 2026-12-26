@@ -1,9 +1,10 @@
 import Languages.SystemF.System
 
 /-!
-`Has` は基盤と API の規則を混ぜた導出。型変数と項変数を同時に移す。
-型抽象の下では項変数の像も型変数について弱化する。型適用の結論型には
-合成後の構文に対する六法則を使い、全称型の具体化と環境操作を交換する。
+`Has` mixes base and API rules. Transport type and term variables simultaneously. Under type
+abstractions weaken term variable images with respect to type variables too. For the
+conclusion type of type application, use the six laws for composed syntax to commute universal
+instantiation with environment operations.
 -/
 namespace Languages.SystemF
 open ETS
@@ -211,7 +212,7 @@ theorem inst_lift (σ : Fin p → Ty S.E n) (C : Ty S.E (p+1)) (B : Ty S.E n) :
     | last => simp only [liftSub,addCases_one,snoc_last]; exact snoc_last tvar B
   rw [eq]
 
-/-- 既に与えた型引数 `σ` に、次の型適用の引数を一つ追加する。 -/
+/-- Append the next type application's argument to the type arguments `σ` already supplied. -/
 theorem specialize {σ : Fin p → Ty S.E n} {C : Ty S.E (p+1)}
     (h : S.Has Γ e (substTy σ (all C))) (B : Ty S.E n) :
     S.Has Γ (tapp e B) (substTy (snoc σ B) C) := by
@@ -306,7 +307,7 @@ theorem subst_has (ren : S.Cases S.Renaming)
     rw [S.subst_all] at h
     exact S.tappTy (C := substTy (S.liftSub σ) C) h (substTy σ B)
 
-/-- 項 β と型 β の本体を、外側の環境を保ったまま具体化する。 -/
+/-- Instantiate term and type β-bodies while preserving the outer environment. -/
 theorem subst_last (ren : S.Cases S.Renaming) (ext : S.Cases S.Substitution)
     {b} (body : S.Has (snoc Γ A) b B) (arg : S.Has Γ x A) :
     S.Has Γ (subst tvar (snoc var x) b) B := by
@@ -333,7 +334,8 @@ theorem extend_arr (R : Syntax) {E n} (A B : Ty E n) :
       arr (Signature.extendRight R A) (Signature.extendRight R B) := by
   apply congrArg (Tree.node _); funext j; cases j <;> rfl
 
-/-- 基盤の導出は拡張後も同じ規則を使う。追加規則の移送だけを呼出し側が示す。 -/
+/-- Base derivations use the same rules after extension. The caller need only prove transport of
+added rules. -/
 theorem extend_has (R : Syntax) (extra : Component (S.E ⊕ₛ R))
     (ext : S.Cases (fun Γ e A => (Parts.mk (S.E ⊕ₛ R) extra).Has
       (Signature.extendRight R ∘ Γ) (Signature.extendRight R e) (Signature.extendRight R A)))

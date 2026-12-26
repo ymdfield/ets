@@ -1,8 +1,8 @@
 import Languages.SystemF.System
 
-/-! 公開操作の型は Moggi & Sabry (JFP 2001) §6.2 と GHC 9.8.4 の
-`Control.Monad.ST`、`Data.STRef`、`GHC.STRef` に基づく。
-書込みは `()` を返す。`Eq` は辞書を展開した比較関数として扱う。 -/
+/-! Public operation types follow Moggi & Sabry (JFP 2001), §6.2, and GHC 9.8.4's
+`Control.Monad.ST`, `Data.STRef` and `GHC.STRef`. Writes return `()`. Treat `Eq` as a
+comparison function with its dictionary expanded. -/
 namespace Languages.SystemF.ST
 open ETS ETS.Binding
 
@@ -39,8 +39,8 @@ def caseBool (A : Ty E n) (e x y : Tm E n m) := app (app (app (tapp (op .caseBoo
 
 local infixr:70 " ⇒ₜ " => arr
 
-/-- 外側の変数から番号を付ける。`newSTRef` の型引数順は GHC の `∀a s`。
-`runST` では状態変数を引数の中で量化する。 -/
+/-- Number variables from the outside in. `newSTRef` follows GHC's type argument order `∀a s`. In
+`runST` the state variable is quantified inside the argument. -/
 def scheme : Prim → Ty E 0
   | .unitVal => unitTy
   | .boolVal _ => boolTy
@@ -72,16 +72,16 @@ def neSTRef (s A : Ty E n) (r t : Tm E n m) :=
   caseBool boolTy (eqSTRef s A r t) (boolVal false) (boolVal true)
 
 namespace Runtime
-/-- 図7の領域と位置の宣言を、型変数と項変数の束縛として表す。
-位置には必ずこのスコープの領域が対応する。内容型は束縛の内側で選ぶ。 -/
+/-- Represent the region and location declarations of Figure 7 by type and term binders. Each
+location belongs to a region in this scope. Choose content types inside the binders. -/
 structure Scope where
   regions : Nat
   name : Fin regions → Nat
   cells : Nat
   address : Fin cells → Fin regions × Nat
 
-/-- 先頭の領域と最初の `k` 個の位置だけが実行中のストアに属する。
-残りは終了済みの計算から受け取った参照の宣言。 -/
+/-- Only the leading region and first `k` locations belong to the active store. The rest declare
+references received from completed computations. -/
 def Scope.active (D : Scope) (r k : Nat) : Scope where
   regions := D.regions + 1
   name := Fin.cases r D.name
@@ -108,7 +108,7 @@ def ops : Syntax where
 
 variable [rt : Signature.Path ops E]
 def getST : Tm E n m := rt.right.node .getST ⟪⟫
-/-- Moggi & Sabry §6.2 の `setST` は書き込んだ参照を返す。 -/
+/-- In Moggi & Sabry §6.2, `setST` returns the reference written to. -/
 def setST : Tm E n m := rt.right.node .setST ⟪⟫
 def setScheme [Signature.Path ST.ops E] : Ty E 0 :=
   let ref := stref (E := E) (n := 2) (tvar 0) (tvar 1)

@@ -1,8 +1,9 @@
 import Languages.SystemF.Backtranslation.Numbers
 
-/-! §7 の再実行。各セルは割当て時点の継続を保持する。履歴は読出し位置から
-格納位置への表で表す。探索中は格納のたびに、その値を使う後続の読出しへの
-移動を試す。候補を先に列挙する必要はない。各部品は `WithFix` の型付き項である。 -/
+/-! Replay from §7. Each cell holds its allocation-time continuation. A table maps read positions
+to store positions. During search, each store tries jumping to subsequent reads that use its
+value. Candidates need not be enumerated in advance. Each component is a well-typed `WithFix`
+term. -/
 namespace Languages.SystemF.WithST.NoStrict
 open ETS ETS.Binding
 namespace Replay
@@ -16,8 +17,8 @@ abbrev Code (Γ : Env Fix.ops n m) (A : Ty Fix.ops n) :=
 
 private def v (Γ : Env Fix.ops n m) (i : Fin m) : Code Γ (Γ i) := ⟨_,F.varTy Γ i⟩
 
--- 深い束縛の型検査で `Fin.lastCases` の逆向き帰納法を繰り返し展開せず、
--- 各段で添字を一度だけ比較する。型付け規則には `push_eq` で接続する。
+-- When checking deep binders, avoid repeatedly unfolding the reverse induction of `Fin.lastCases`.
+-- Compare indices just once per level. `push_eq` connects this to the typing rules.
 private abbrev push {α : Type} (Γ : Fin m → α) (A : α) : Fin (m+1) → α :=
   fun i => if h : i.val < m then Γ ⟨i.val,h⟩ else A
 
@@ -90,9 +91,9 @@ local notation "MapN" => (N ⇒ₜ N)
 local notation "a" => (X 0 : Ty Fix.ops 2)
 local notation "b" => (X 1 : Ty Fix.ops 2)
 
--- 履歴、探索番号の上限、目標位置、探索番号、失敗時の続き。
+-- History, search ID bound, target position, search ID, failure continuation.
 private abbrev Rest := MapN ⇒ₜ N ⇒ₜ N ⇒ₜ N ⇒ₜ a ⇒ₜ a
--- 次の操作位置、次の番地、番地ごとの最終格納位置。
+-- Next operation position, next address, last store position per address.
 private abbrev state (T : Ty Fix.ops n) :=
   let C := number n
   C ⇒ₜ C ⇒ₜ (C ⇒ₜ C) ⇒ₜ (C ⇒ₜ C) ⇒ₜ C ⇒ₜ C ⇒ₜ C ⇒ₜ T ⇒ₜ T
@@ -113,15 +114,15 @@ private def update : Code Fin.elim0 (MapN ⇒ₜ N ⇒ₜ N ⇒ₜ MapN) :=
   fn MapN (fn N (fn N (fn N
     (branch (v Δ 1) (v Δ 3) (v Δ 2) (v Δ 0 •ₜ v Δ 3)))))
 
-/-- `find start history n target put get` は新しい番号で割当ての直後から再開する。 -/
+/-- `find start history n target put get` resumes immediately after allocation with a fresh ID. -/
 private def find : Code Fin.elim0 (Start ⇒ₜ MapN ⇒ₜ N ⇒ₜ N ⇒ₜ Put ⇒ₜ Get ⇒ₜ a) :=
   let Δ := push (push (push (push (push (push Fin.elim0 Start) MapN) N) N) Put) Get
   let fresh := succFn Δ •ₜ v Δ 2
   fn Start (fn MapN (fn N (fn N (fn Put (fn Get
     (v Δ 0 •ₜ fresh •ₜ v Δ 4 •ₜ v Δ 5 •ₜ v Δ 1 •ₜ fresh •ₜ v Δ 3 •ₜ fresh •ₜ empty Δ a))))))
 
-/-- `store j value start next` は通常時には `next` に進む。探索中は `r < target` で
-`history r = j` の各読出しに値を渡す経路を試し、失敗すれば次の候補へ進む。 -/
+/-- Normally `store j value start next` proceeds to `next`. During search, try passing the value
+to each read with `r < target` and `history r = j`, moving to the next candidate on failure. -/
 private def store : Code Fin.elim0 (N ⇒ₜ b ⇒ₜ Start ⇒ₜ Rest ⇒ₜ Rest) :=
   let Δ := push (push (push (push (push (push (push (push (push
     Fin.elim0 N) b) Start) Rest) MapN) N) N) N) a
@@ -140,7 +141,7 @@ private def store : Code Fin.elim0 (N ⇒ₜ b ⇒ₜ Start ⇒ₜ Rest ⇒ₜ R
   fn N (fn b (fn Start (fn Rest (fn MapN (fn N (fn N (fn N (fn a
     (count (v Δ 6) R •ₜ step •ₜ done •ₜ zero Δ)))))))))
 
--- j,addr,x,start,mark,put,get,f の後に実行状態を受け取る。
+-- Receive the execution state after j,addr,x,start,mark,put,get,f.
 private def read : Code Fin.elim0 (N ⇒ₜ N ⇒ₜ b ⇒ₜ Start ⇒ₜ N ⇒ₜ Put ⇒ₜ Get ⇒ₜ (b ⇒ₜ D) ⇒ₜ D) :=
   let Δ := push (push (push (push (push (push (push (push
     Fin.elim0 N) N) b) Start) N) Put) Get) (b ⇒ₜ D)
@@ -262,7 +263,7 @@ private def execute : Code Fin.elim0 (all (binary act (X 1) (X 0)) ⇒ₜ out) :
 
 end Replay
 
-/-- `runST` の訳。最初の操作番号は 1、最初の番地は 0 とする。 -/
+/-- Translation of `runST`. Operation numbers start at 1 and addresses at 0. -/
 def handler : {q : Closed Fix.ops // OK WithFix () q (backTy (ST.scheme .runST))} :=
   ⟨_,WithFix.parts.tabsTy (Replay.insert Replay.execute _).property⟩
 

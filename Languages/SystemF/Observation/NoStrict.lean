@@ -1,7 +1,8 @@
 import Languages.SystemF.Observation.Context
 
-/-! 公開構文で `modifySTRef'` の出現だけを禁じる。部分適用や束縛子の下も
-対象とする。文脈の穴は任意回使えるため、条件を同時代入について示す。 -/
+/-! Exclude only occurrences of `modifySTRef'` from public syntax, including partial applications
+and occurrences under binders. Prove the condition for simultaneous substitution since
+contexts can use the hole arbitrarily often. -/
 namespace Languages.SystemF.WithST
 open ETS ETS.Binding ST.Erased
 local notation "Σ₀" => (SystemF.ops ⊕ₛ source)

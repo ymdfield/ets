@@ -1,8 +1,9 @@
 import Languages.SystemF.Substitution
 
 /-!
-拡張の値に対しても、関数型なら項適用、全称型なら型適用を扱う。
-型保存では基盤の二つの β 規則に同じ同時代入の補題を適用する。
+Handle term application at function types and type application at universal types even for
+extension values. Preservation applies the same simultaneous substitution lemma to both base
+β-rules.
 -/
 namespace Languages.SystemF
 open ETS
@@ -24,7 +25,8 @@ structure Compatible : Prop where
 
 variable {n m : Nat} {Γ : Env S.E n m} {e x : Tm S.E n m} {A B : Ty S.E n}
 
-/-- 基盤と同じ最外構成子を持つ追加規則にも、基盤規則の前提の復元を求める。 -/
+/-- Additional rules sharing an outermost constructor with the base must also recover the base
+rule premises. -/
 local macro "invert_typing " kit:ident inv:ident h:ident " into " ps:ident children:ident : tactic =>
   `(tactic| (
     obtain ⟨⟨r, eq⟩, prem⟩ := IC.invert (foreign := Foreign $kit) $inv $h (fun z => z)
@@ -165,7 +167,7 @@ theorem tappC (inv : S.Inversion) (A) {e d} (ih : S.Preserves e d) :
 
 abbrev lang := assemble S.E S.extra
 
-/-- 拡張の各規則に対する証明から、合成結果についての二つの命題を導く。 -/
+/-- Derive both propositions for the composition from proofs for each extension rule. -/
 theorem compose (ok : S.Compatible) (ready : S.Cases (S.Ready (.start S.lang)))
     (roots : Guarantees.Roots S.lang
       (S.extra.root (Derives S.rules) S.lang.dyn.Final S.lang.dyn.Frame S.lang.dyn.fill))

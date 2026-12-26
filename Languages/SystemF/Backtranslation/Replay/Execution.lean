@@ -1,17 +1,18 @@
 import Languages.SystemF.Backtranslation.Replay.Origin
 import Languages.SystemF.Backtranslation.Replay.Search
 
-/-! §8.3。各操作の直前までの頭部簡約を与えると、目標より手前の副探索と
-同一探索内での前進を別々の帰納法で扱える。`ready` は操作番号、次の番地、
-最終格納位置の表まで適用した項の表現、`held` は格納項の表現を表す。 -/
+/-! §8.3. Given head reductions up to each operation, use separate inductions for subsearches
+before the target and for progress within a search. `ready` represents the term applied
+through the operation number, next address and last-store table; `held` represents the stored
+term. -/
 namespace Languages.SystemF.WithST.NoStrict.Replay
 open ETS ETS.Binding ST.Erased Origin
 local infixl:70 " ◃ " => Untyped.app
 
 abbrev Marks := List (Expr × Expr)
 
-/-- `keep` は指定した割当てと履歴を持つ出現に限って印の一致を要求する。
-他の出現にも以前の探索の印が残り得る。 -/
+/-- `keep` requires matching marks only for occurrences with the specified allocation and history.
+Other occurrences may retain marks from earlier searches. -/
 inductive Focus where
   | any
   | keep (birth : Nat) (path : List Nat) (token : Nat)
@@ -39,13 +40,14 @@ abbrev At := Marks → Focus → Expr → Prop
 abbrev Rep := Nat → At
 variable {ready held : Rep} {J owner : Nat → Nat} {path : Nat → List Nat}
 
-/-- 開始関数は割当て直後の位置に戻る。今回の印はその割当て結果に付く。 -/
+/-- The start function returns to just after allocation. The current mark attaches to that
+allocation's result. -/
 def Seed (restart : At) (i : Nat) (W : Marks) (s : Expr) :=
   ∀ V : Marks, W <+: V → ∀ U, Numeral (V.length+1) U → ∀ put get,
     restart (V ++ [(put,get)]) (.keep i [] (V.length+1)) (s ◃ U ◃ put ◃ get)
 
-/-- 読出し位置から返された継続に、格納位置で保持した項を渡す。
-出現の由来にこの読出しを一つ加える。 -/
+/-- Pass the term held at the store position to the continuation returned from the read position.
+Append this read to the occurrence's provenance. -/
 def Resume (after saved : At) (r : Nat) (W : Marks) (k i last : Expr) :=
   ∀ V : Marks, W <+: V → ∀ f x, saved V f x → ∀ R, Numeral r R →
     after V (f.through r) (k ◃ x ◃ (inc ◃ R) ◃ i ◃ last)
@@ -59,11 +61,11 @@ def Answer (after saved value : At) (src t : Nat) (W : Marks)
 abbrev Result (ready held : Rep) (J : Nat → Nat) (t : Nat) :=
   Answer (ready (t+1)) (held (J t)) (held t) (J t) t
 
-/-- 最後の五引数。目標と印は副探索から戻った時にも元の値を使う。 -/
+/-- The last five arguments. Reuse the original target and mark on return from a subsearch. -/
 def runWith (d log n t u fail : Expr) := d ◃ log ◃ n ◃ t ◃ u ◃ fail
 
-/-- 通常の格納と読出し。読出しの格納元が割当て位置なら初期項を使う。
-それ以外では `search` の書込み側に、元の継続を閉じ込めた `put` を渡す。 -/
+/-- Ordinary stores and reads. For reads sourced from allocation, use the initial term. Otherwise
+pass a `put` closing over the original continuation to the write side of `search`. -/
 inductive Advance (after restart saved value : At) (fromPos birth : Nat)
     (j : Nat) (W : Marks) (f : Focus) (d log n t u fail : Expr) : Prop where
   | store {pos x s next} :
@@ -90,8 +92,9 @@ def Hit (after saved value : At) (src birth j : Nat) (p : List Nat)
     (id = token → Reaches (Answer after saved value src j W put get) (runWith d log n t u fail)) ∧
     (id ≠ token → Head (runWith d log n t u fail) fail)
 
-/-- 一領域の有限接頭列。`J` は読出し位置でのみ正で、その値は直前の格納位置。
-`owner` は当該セルの割当て位置。`path` は操作対象の出現の由来である。 -/
+/-- A finite prefix for one region. `J` is positive only at reads, where it gives the last store
+position. `owner` gives the cell's allocation position; `path` gives the provenance of the
+operand occurrence. -/
 structure Trace (ready held : Rep) (J owner : Nat → Nat) (path : Nat → List Nat)
     (limit : Nat) : Prop where
   source : ∀ r, r ≤ limit → 0 < J r →
@@ -107,7 +110,7 @@ structure Trace (ready held : Rep) (J owner : Nat → Nat) (path : Nat → List 
 
 variable {limit : Nat} (tr : Trace ready held J owner path limit)
 
-/-- 探索では目標より後の履歴が表に残っていてもよい。 -/
+/-- History beyond the target may remain in the table during search. -/
 def Log (J : Nat → Nat) (t : Nat) (log : Expr) :=
   ∃ H, Table H log ∧ ∀ r, r < t → H r = J r
 
@@ -223,8 +226,8 @@ termination_by t - j
 decreasing_by all_goals omega
 
 include tr in
-/-- 副探索の目標は常に元の目標より小さい。探索を開始した時点では
-出現の由来が完全な経路を与えるため、候補を使い果たす場合はない。 -/
+/-- A subsearch target is always smaller than the original target. At search entry, occurrence
+provenance supplies a complete path, so candidates cannot run out. -/
 theorem Trace.search_at {t} (bound : t ≤ limit) : SearchAt ready held J owner t := by
   induction t using Nat.strongRecOn with
   | ind t ih =>
@@ -240,7 +243,7 @@ theorem Trace.search_at {t} (bound : t ≤ limit) : SearchAt ready held J owner 
 
 def PrefixLog (J : Nat → Nat) (j : Nat) := Table (fun r => if r < j then J r else 0)
 
-/-- 頭部簡約を少なくとも `k` 個の空でない区間に分ける。 -/
+/-- Split a head reduction into at least `k` nonempty segments. -/
 inductive Cost : Nat → Expr → Expr → Prop where
   | zero {x y} : Head x y → Cost 0 x y
   | more {k x a y} : Cost k x a → More a y → Cost (k+1) x y

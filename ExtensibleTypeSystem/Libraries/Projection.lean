@@ -1,7 +1,7 @@
 import ExtensibleTypeSystem.Libraries.Mode
 
-/-! 進行性のある評価判断を決定的な判断へ射影する。
-像に一歩が現れない場合だけ自然数の尺度の減少を要求する。 -/
+/-! Project an evaluation judgment with progress onto a deterministic judgment. Require a decrease
+in a natural-number measure only when no step appears in the image. -/
 namespace ETS.Dynamics
 
 variable {D E : Dynamics} {i : D.Mode} {j : E.Mode}

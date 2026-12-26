@@ -1,7 +1,7 @@
 import Init
 
-/-! 局所的な菱形性から推移閉包の合流性を導く。反射的な一歩を許す場合には
-零歩も `TransGen.single` で扱える。 -/
+/-! Derive confluence of the transitive closure from the local diamond property. If reflexive
+steps are allowed, `TransGen.single` also covers zero steps. -/
 namespace ETS
 open Relation
 

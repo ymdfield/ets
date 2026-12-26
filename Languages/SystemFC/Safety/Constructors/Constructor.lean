@@ -1,7 +1,8 @@
 import Languages.SystemFC.Safety.Substitution.Terms
 
-/-! 構成子の宣言と引数列。型引数は末尾の全称量化から、証拠と項は
-先頭の含意・関数型から調べる。部分適用と飽和適用を結果型で区別する。 -/
+/-! Constructor declarations and argument sequences. Inspect type arguments from the trailing
+universal quantifier and evidence and terms from leading implications and function types.
+Distinguish partial from saturated applications by result type. -/
 namespace Languages.SystemFC.Base
 open ETS ETS.Binding Kind Role
 variable {E : Syntax} [Decl E E] {D : IC (Judgment E)} {g : Parameter E} [CoreRules D g] {n u m p b c d a l j : Nat} {Γ : Env E n u m}

@@ -1,9 +1,10 @@
 import Languages.STLC.Substitution
 
 /-!
-拡張の型付け規則に対する条件と、基盤側で証明できる進行性・型保存。
-基盤の関数型を持つ拡張の値についても、型の合う引数への適用を扱う。
-ラムダ抽象の適用では直ちに β 簡約できる。拡張の部分適用は値でもよい。
+Conditions on extension typing rules and the progress and preservation results provable by the
+base. Application to a suitably typed argument also covers extension values of base function
+type. Lambda applications β-reduce immediately; partial applications in the extension may be
+values.
 -/
 namespace Languages.STLC
 open ETS
@@ -112,7 +113,7 @@ theorem appC (inv : S.Inversion) (x) {f d} (ih : S.Preserves f d) :
 
 abbrev lang := assemble S.E S.extra
 
-/-- 拡張の各規則に対する証明から、合成結果についての二つの命題を導く。 -/
+/-- Derive both propositions for the composition from proofs for each extension rule. -/
 theorem compose (ok : S.Compatible) (ready : S.Cases (S.Ready (.start S.lang)))
     (roots : Guarantees.Roots S.lang
       (S.extra.root (Derives S.rules) S.lang.dyn.Final S.lang.dyn.Frame S.lang.dyn.fill))

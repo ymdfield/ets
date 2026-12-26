@@ -1,7 +1,7 @@
 import Languages.SystemFC.Safety.Constructors.Constructor
 
-/-! 補題49・50。型付けのある値を、次に受け取る引数の種類で分類する。
-データ型の値については宣言と飽和した引数列を取り出す。 -/
+/-! Lemmas 49 and 50. Classify typed values by the sort of argument they accept next. Extract
+declarations and saturated argument sequences for values of data types. -/
 namespace Languages.SystemFC.Base
 open ETS ETS.Binding Kind Role
 variable {g : Parameter baseSyntax} {n u m p : Nat} {Γ : Env baseSyntax n u m}
@@ -31,7 +31,7 @@ def DataForm (g : Parameter baseSyntax) (Γ : Env baseSyntax n u m) (e : Tm base
     g.constructors i = some ⟨p,b,c,d,s⟩ ∧ A = tyApps (dataTy s.parent) as ∧
     e = con i (joinVec as ts) gs xs ∧ Arguments (Base g).staticRules Γ s (joinVec as ts) gs xs
 
-/-- 補題49の四つの場合。 -/
+/-- The four cases of Lemma 49. -/
 theorem canonical (v : Val g Γ e) (h : Holds g (.has Γ e A)) :
     (∃ B C, A = fn B C ∧ FunctionForm B e) ∨
     (∃ k T, A = all k T ∧ PolyForm g Γ k e) ∨
@@ -68,7 +68,7 @@ theorem valueData {a} (ts : Fin p → Ty baseSyntax n) : ValueType (tyApps (data
   | zero => exact .data
   | succ p ih => rw [appsSucc]; exact .app (ih _)
 
-/-- 補題50。 -/
+/-- Lemma 50. -/
 theorem valueType (v : Val g Γ e) (h : Holds g (.has Γ e A)) : ValueType A := by
   rcases canonical v h with ⟨_,_,rfl,_⟩ | ⟨_,_,rfl,_⟩ | ⟨_,_,rfl,_⟩ |
     ⟨_,_,_,_,_,_,_,_,_,_,_,rfl,_⟩

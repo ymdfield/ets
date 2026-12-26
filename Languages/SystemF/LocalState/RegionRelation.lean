@@ -1,9 +1,10 @@
 import Languages.SystemF.LocalState.Operations
 import ExtensibleTypeSystem.Libraries.Fresh
 
-/-! §5。領域番号には部分全単射を使う。番地は両側ともストアの末尾から
-順に割り当てる。`skip` は新しい領域を一つだけ消費して閉項に戻る計算を
-左辺だけに許す。ラムダの下で複製されても自由変数の代入はこの計算を変えない。 -/
+/-! §5. Use a partial bijection on region IDs. Both sides allocate addresses successively at the
+end of the store. Only on the left, `skip` admits a computation consuming exactly one fresh
+region and returning to a closed term. Free variable substitution leaves this computation
+unchanged even when duplicated under a lambda. -/
 namespace Languages.SystemF.WithST.Region
 open ETS ETS.Binding ST.Erased
 local notation "ap" => Untyped.app
@@ -13,7 +14,8 @@ local notation "Σᵤ" => (Untyped.ops ⊕ₛ target)
 open ETS.Fresh
 variable {W V : Names} {n m k : Nat}
 
-/-- 書込み後に残る項は `bind` の継続内にあるため、ラムダ本体も数える。 -/
+/-- Count lambda bodies too, since the term remaining after a write occurs in the continuation of
+`bind`. -/
 def weight : ∀ {i}, Tree Σᵤ.container i → Nat
   | ⟨.tm,_⟩, .node (.inr (.inl .app)) c => weight (c true) + weight (c false) + 1
   | ⟨.tm,_⟩, .node (.inr (.inl .lam)) c => weight (c ()) + 1

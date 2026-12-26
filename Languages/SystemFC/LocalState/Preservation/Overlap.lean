@@ -1,7 +1,7 @@
 import Languages.SystemFC.LocalState.Preservation.FCRoot
 
-/-! 紙面 §6 の競合する経路。参照照合の関数側、照合済みの位置、
-実行専用のアクションには通常評価の一歩がない。型付けは必要としない。 -/
+/-! Competing paths in paper proof §6. The function side of reference matching, matched locations
+and execution-only actions admit no ordinary evaluation step. No typing is required. -/
 namespace Languages.SystemFC.WithST
 open ETS ETS.Binding Languages.SystemFC.ST ST.Runtime
 local notation "S" => (SystemFC.ops ⊕ₛ WithST.ops)
@@ -52,8 +52,8 @@ private theorem activeTwo {p} (a : p ≠ Prim.bind) :
   · simp [headApp,headOp,a] at e
   · exact f
 
-/-- 外側のフレームを復元するための条件。実行位置では、ヒープの内容を
-交換するだけの場合にも成立する。 -/
+/-- Conditions for reconstructing outer frames. At execution positions they also hold when only
+heap contents change. -/
 def Active : ∀ i, ST.Config ops i → Prop
   | .inl (.eval _ 0 0 _),e => ¬ idle e
   | _,_ => True

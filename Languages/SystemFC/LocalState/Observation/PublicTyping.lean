@@ -1,8 +1,9 @@
 import Languages.SystemFC.LocalState.Safety
 import Languages.SystemFC.LocalState.Observation.Public
 
-/-! 定理2の公開構文。文脈の唯一の自由変数は何度でも、束縛子の下でも
-使用できる。観測前に公開構文で代入し、その注入像に静的代入補題を適用する。 -/
+/-! Public syntax for Theorem 2. The context's sole free variable may occur any number of times,
+even under binders. Substitute in public syntax before observation and apply the static
+substitution lemma to the injected image. -/
 namespace Languages.SystemFC.WithST
 open ETS ETS.Binding Languages.SystemFC.ST ST.Runtime Kind
 local notation "inj" => Signature.extendRight Runtime.ops

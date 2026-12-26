@@ -2,9 +2,10 @@ import ExtensibleTypeSystem.Core
 import ExtensibleTypeSystem.Libraries.Container
 
 /-!
-各宣言が参照する評価判断を合成後の直和へ埋め込む。各成分で構成の型が
-保存されることを Lean で照合し、その等式でフレームと根規則を移す。
-終了形の前提も結論と同じ写像で移す。帰納的閉包は合成後に一度だけ取る。
+Embed the evaluation judgments referenced by each declaration into the composed sum. Lean
+checks that each component preserves configuration types. Transport frames and root rules
+along these equalities. Map final-form premises by the same map as their conclusions. Take the
+inductive closure just once, after composition.
 -/
 namespace ETS
 
@@ -32,8 +33,8 @@ def restrictFill {F : N → N → Type} (fill : ∀ {i j}, F i j → D i → D j
 inductive MapRoot (r : ∀ i, C i → C i → Prop) : ∀ j, D j → D j → Prop where
   | embed {i x y} : r i x y → MapRoot r (f i) (cast (same i) x) (cast (same i) y)
 
-/-- 根規則から見えるのは、禁止する一段の作用と、文脈全体の両端と作用。
-途中の評価判断は他の API が導入したものでもよい。 -/
+/-- A root rule sees the forbidden single-frame action and the endpoints and action of the entire
+context. Other APIs may introduce intermediate evaluation judgments. -/
 abbrev Segments (C : M → Type) :=
   (∀ i, (C i → C i) → Prop) → ∀ i j, (C i → C j) → Prop
 
@@ -43,8 +44,8 @@ def avoids (blocked : (Σ i j, D i → D j) → Prop) : ∀ {i j}, Ctx F i j →
   | _, _, .hole => True
   | _, j, .wrap (j := a) frame k => ¬blocked ⟨a,j,act frame⟩ ∧ avoids blocked k
 
-/-- `ban` は同じ評価判断に戻るフレームを作用の外延的一致で指定する。
-文脈の存在と、全ての穴の内容に対する `plug` との一致を要求する。 -/
+/-- `ban` identifies frames returning to the same evaluation judgment by extensional equality of
+actions. Require a context that agrees with `plug` on every hole filling. -/
 def segments (f : M → N) (eq : ∀ i, C i = D (f i)) : Segments C :=
   fun ban i o k => ∃ ctx : Ctx F (f i) (f o),
     avoids (D := D) act (fun frame => ∃ j a, ban j a ∧
@@ -57,8 +58,8 @@ def sumFill {M : Type} {C : M → Type} {F G : M → M → Type}
     ∀ {i j}, F i j ⊕ G i j → C i → C j :=
   fun {_ _} => Sum.elim left right
 
-/-- 合成前の一成分。終了形は全体系の静的導出を、フレームはさらに終了形を、
-根規則はさらにフレーム全体を参照する。 -/
+/-- One component before composition. Final forms refer to static derivations in the full system,
+frames additionally to final forms, and root rules additionally to all frames. -/
 structure Fragment {M : Type} (J : Type) (C : M → Type) where
   rules : IC J
   values : (J → Prop) → IC (Sigma C)
@@ -84,7 +85,8 @@ def sum (a b : Fragment J C) : Fragment J C where
   fill h v := sumFill (C := C) (a.fill h v) (b.fill h v)
   root h v F act i x y := a.root h v F act i x y ∨ b.root h v F act i x y
 
-/-- 局所判断を全体系に移す。区間の途中の判断は `f` の像に限定しない。 -/
+/-- Transport local judgments to the full system. Intermediate judgments in a segment need not lie
+in the image of `f`. -/
 def embed (f : M → N) (same : ∀ i, C i = D (f i))
     (rules : IC J) (values : (J → Prop) → IC (Sigma C))
     (frame : (J → Prop) → (∀ i, C i → Prop) → M → M → Type)
@@ -120,8 +122,9 @@ end Fragment
 
 scoped infixr:27 " ⊕ₗ " => Fragment.sum
 
-/-- `Dynamics.step_iff` の分解で根簡約の両端を観測する。文脈を含む一歩の
-前後を結び、各観測結果を累積する。`record` は一歩の可否を決めない。 -/
+/-- Observe both endpoints of a root reduction via the decomposition in `Dynamics.step_iff`.
+Relate the endpoints of the contextual step and accumulate observations. `record` does not
+determine whether the step is enabled. -/
 def Dynamics.traces {A : Type} (D : Dynamics)
     (record : ∀ i, D.Config i → D.Config i → A → A)
     (j : D.Mode) (start : D.Config j) (initial : A) : IC (D.Config j × A) :=
@@ -155,8 +158,8 @@ theorem Steps.context (E : Ctx D.Frame i j) (h : D.Steps i x y) :
   | hole => exact h
   | wrap f _ ih => exact ih.under f
 
-/-- 決定的評価で収束する構成に対する帰納法。最初の一歩の後ならば、
-任意の有限区間をさらに進めた構成にも帰納仮定を適用できる。 -/
+/-- Induction on converging configurations under deterministic evaluation. After the first step,
+the induction hypothesis applies even after any further finite segment. -/
 theorem Converges.induct {P : D.Config i → Prop}
     (unique : ∀ {a b c}, D.Step i a b → D.Step i a c → b = c)
     (stop : ∀ {a b}, D.Final i a → D.Step i a b → False)
@@ -192,7 +195,8 @@ theorem Steps.converges_iff
   · rintro ⟨z,t,v⟩
     exact ⟨z,h.trans t,v⟩
 
-/-- 決定的な評価で、型付きの発散例を終了形から区別する。 -/
+/-- Distinguish a well-typed example of divergence from a final form under deterministic
+evaluation. -/
 def Cycles (D : Dynamics) (i : D.Mode) (x : D.Config i) :=
   ∃ y, D.Step i x y ∧ D.Steps i y x
 
@@ -217,13 +221,14 @@ theorem Cycles.diverges
 
 variable (D : Dynamics) {A : Type} (record : ∀ i, D.Config i → D.Config i → A → A)
 
-/-- 文脈の内側の一歩と外側の一歩が共有する観測記録。 -/
+/-- An observation trace shared by a step inside a context and the enclosing step. -/
 inductive Tick : ∀ i, D.Config i → A → D.Config i → A → Prop where
   | root {i x y a} : D.root i x y → Tick i x a y (record i x y a)
   | under {i j x a y b} (f : D.Frame i j) :
       Tick i x a y b → Tick j (D.fill f x) a (D.fill f y) b
 
-/-- 根を観測した簡約列を先頭から分解する。長さ 0 では構成と記録がともに一致する。 -/
+/-- Decompose a reduction sequence with root observations from the front. At length 0 both
+configurations and traces coincide. -/
 inductive Segment (i : D.Mode) : Nat → D.Config i → A → D.Config i → A → Prop where
   | nil {x a} : Segment i 0 x a x a
   | cons {x a y b z c n} : D.Tick record i x a y b → Segment i n y b z c →

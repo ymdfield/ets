@@ -1,7 +1,7 @@
 import Languages.SystemFC.API.ST.Store
 
-/-! `exec` はストアと項を同時に評価する。`ordinary` と `underRun` が
-基盤の評価と局所ストアの評価を結ぶ。 -/
+/-! `exec` evaluates a store and term together. `ordinary` and `underRun` connect base evaluation
+to local store evaluation. -/
 namespace Languages.SystemFC.ST
 open ETS ETS.Binding Kind Role
 
@@ -59,14 +59,15 @@ def finalRules : FinalRule E → IC (Sigma (Config E))
   | .locV n u m r i Γ A => [] ─── ⟨val n u m Γ, loc r i A⟩
   | .execDone n u m r Γ h A x => [] ─── ⟨exec n u m Γ r, (h, ret (region (.live r)) A x)⟩
 
-/-- パターン照合と参照比較は、値の外側に付いたキャストを観測しない。
-連続するキャストは基盤の `sTrans` が合成する。 -/
+/-- Pattern matching and reference comparison ignore outer casts on values. The base rule `sTrans`
+composes consecutive casts. -/
 inductive Matches {n u m} (v : Tm E n u m) : Tm E n u m → Prop where
   | bare : Matches v v
   | cast (g) : Matches v (castTm v g)
 
-/-- 図7の `doST` の状態型の条件。キャストの内側では、型族の適用などが
-実行中の状態型と名目的に等しい場合もある。等式はセルの内容や個数に依存しない。 -/
+/-- State type condition of `doST` in Figure 7. Inside a cast, a type family application, for
+example, may be nominally equal to the active state type. Equality is independent of cell
+contents and count. -/
 def sameState (Holds : Judgment E → Prop) (Γ : Env E n u m) (r : Nat) (s : Ty E n) : Prop :=
   ∃ g, Holds (.coEq (extendStore Γ r (size := 0) Fin.elim0) g N (region (.live r)) s)
 
@@ -108,8 +109,8 @@ def fill {Holds : Judgment E → Prop} : ∀ {i j}, Frame E Holds i j → Config
   | _,_,.eqRight _ s A x _ => eqSTRef s A x
   | _,_,.seqFirst _ y => fun e => Runtime.seq e y
 
-/-- `Data.STRef` の `let x' = f x` は名前呼びで展開する。
-正格更新だけが、書込みに先立って `x'` の弱頭正規形を要求する。 -/
+/-- Expand `let x' = f x` from `Data.STRef` by name. Only strict update demands weak head normal
+form of `x'` before writing. -/
 def updateBody (beforeWrite : Tm E n u (m+1) → Tm E n u (m+1) → Tm E n u (m+1))
     (s A : Ty E n) (ref f : Tm E n u m) :=
   let weaken := subst tvar cvar (fun i : Fin m => var i.castSucc)
@@ -120,8 +121,9 @@ section
 variable {P : Syntax} [Signature.Path ST.ops (P ⊕ₛ Runtime.ops)]
 local notation "E" => (P ⊕ₛ Runtime.ops)
 
-/-- 動的宣言の変更は根簡約に伴う。型適用は `sTBeta` の時だけ宣言を具体化し、
-`sTPush` では本体の型変数を残す。`seq` は第1引数に固有の型変数を閉じる。 -/
+/-- Dynamic declarations change with root reductions. Type application instantiates declarations
+only at `sTBeta`; `sTPush` retains the body's type variable. `seq` closes type variables
+specific to its first argument. -/
 def World.afterEval (w : World E) (Γ : Env E n u m) : Tm E n u m → World E
   | .node (.inr (.inr (.inr (.run r size)))) cs =>
       World.finish w r Γ.types (fun j : Fin size => inScope (cs (.inl j)))
@@ -136,8 +138,9 @@ def World.afterRoot (w : World E) : ∀ i, Config E i → World E
   | .inl (.eval _ _ _ Γ), e => World.afterEval w Γ e
   | .inl .top, _ | .inl (.val ..), _ | .inr _, _ => w
 
-/-- 途中の構成も一つの Σ で検査する。実行中の領域は評価位置のストア宣言と
-一対一に対応する。終了済みの宣言は、結果に位置が現れない場合も検査する。 -/
+/-- Check intermediate configurations too under a single Σ. Active regions correspond bijectively
+to store declarations at evaluation positions. Check retired declarations even when no
+location appears in the result. -/
 def World.scoped (w : World E) (Holds : Judgment E → Prop) (Γ : Env E n u m) : Prop :=
   (∀ j, plain w n (Γ.terms j)) ∧ (∀ j, plain w n (Γ.cos j).ty) ∧
   (∀ r, w[r]? = some .live ↔ ¬ unused Γ r) ∧
@@ -155,16 +158,16 @@ def atFocus (w : World E) (Holds : Judgment E → Prop) : ∀ i, Config E i → 
   | .inl (.eval _ _ _ Γ), _ | .inl (.val _ _ _ Γ), _ => World.scoped w Holds Γ
   | .inr (.exec _ _ _ Γ r), (h,_) => World.scoped w Holds (extendStore Γ r h.2.1)
 
-/-- 図7の通常評価の項、または一つのヒープとアクション。 -/
+/-- An ordinary evaluation term from Figure 7, or one heap and action. -/
 def unstacked (w : World E) : ∀ i, Config E i → Prop
   | .inl .top, x => plain w 0 x
   | .inl (.eval n ..), x | .inl (.val n ..), x => plain w n x
   | .inr (.exec n _ _ _ r), (⟨_,ts,xs⟩,e) =>
       w[r]? = some .live ∧ (∀ i, plain w n (ts i) ∧ plain w n (xs i)) ∧ plain w n e
 
-/-- 図7の評価判断の入れ子を、合成後のフレームで表す。`wrap` の全称条件は
-穴の外に別のヒープを持つフレームを除く。`underRun` だけがヒープを積む。
-`underTabs` だけが宣言に使える型変数を増やす。 -/
+/-- Represent nested evaluation judgments of Figure 7 by composed frames. The universal condition
+on `wrap` excludes frames with another heap outside the hole. Only `underRun` pushes a heap.
+Only `underTabs` increases the type variables available to declarations. -/
 inductive Stack {F : Mode E → Mode E → Type}
     (plugFrame : ∀ {i j}, F i j → Config E i → Config E j) (Holds : Judgment E → Prop) (w : World E) :
     ∀ i, Config E i → Prop where
@@ -179,9 +182,9 @@ inductive Stack {F : Mode E → Mode E → Type}
       Stack plugFrame Holds w (eval (n+1) u m (.ty Γ k)) v →
       Stack plugFrame Holds w (eval n u m Γ) (tabs k v)
 
-/-- 図7の新鮮な領域名を生成順に番号付けする。次の番号は動的宣言の長さで決まる。
-状態型が名目的に等しい場合、割当てた位置を要求された型に移す証拠にも
-発行済みの領域名しか使えない。 -/
+/-- Number the fresh region names of Figure 7 in generation order. The length of the dynamic
+declarations determines the next ID. When state types are nominally equal, even the evidence
+converting an allocated location to the required type may use only issued region names. -/
 inductive Allocation (Holds : Judgment E → Prop) :
     ∀ i, World E × Config E i → World E × Config E i → Prop where
   | enter (w : World E) (Γ : Env E n u m) (A : Ty E n) (x : Tm E n u m)
@@ -208,8 +211,8 @@ inductive Root (Holds : Judgment E → Prop) (Final : ∀ i, Config E i → Prop
     Root Holds Final (exec n u m Γ r)
       (h, newSTRef A (region (.live r)) x)
       (allocate h A x, ret (region (.live r)) (stref (region (.live r)) A) (loc (.live r) h.1 A))
-  /-- `GHC.STRef` のソースでは参照を照合してからアクションを返す。
-  `writeSTRef` は図7の `setST` の結果を捨てて `()` を返す。 -/
+  /-- The `GHC.STRef` source matches the reference before returning an action. `writeSTRef` discards
+  the result of `setST` in Figure 7 and returns `()`. -/
   | read (Γ : Env E n u m) (s A : Ty E n) (x : Tm E n u m)
       (_ : ∃ r i B, Matches (loc r i B) x) :
     Root Holds Final (eval n u m Γ) (readSTRef s A x) (getST s A x)

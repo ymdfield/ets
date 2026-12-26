@@ -1,4 +1,4 @@
-/-! 生成順に番号を発行する二つの実行の間の部分全単射。 -/
+/-! A partial bijection between two executions that issue identifiers in order of creation. -/
 namespace ETS.Fresh
 
 abbrev Names := Nat → Nat → Prop

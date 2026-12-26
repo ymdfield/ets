@@ -1,7 +1,8 @@
 import Languages.SystemFC.API.Prompt
 
-/-! 固定タグ付きの control・control0。捕捉区間の両端では変数の数をそろえるが、
-局所宣言は異なってもよい。途中の評価判断は合成後の全フレームから選ぶ。 -/
+/-! Fixed-tag control and control0. The captured segment's endpoints have equal variable counts
+but may differ in local declarations. Intermediate evaluation judgments range over all
+composed frames. -/
 namespace Languages.SystemFC.Control
 open ETS ETS.Binding Mode Judgment Prompt
 
@@ -49,7 +50,7 @@ def stopAt (n t : Nat) : ∀ i, (Config E i → Config E i) → Prop
   | .eval l _ _ _, a => l = n ∧ ∃ p B, a = delim p t B
   | .val .., _ | .top, _ => False
 
-/-- Racket Reference §10.4.1。両方が 0 付きのときだけ区切りを除く。 -/
+/-- Racket Reference §10.4.1. Remove the delimiter only when both forms carry a 0. -/
 def reinstall (p q : Form) (t : Nat) (B : Ty E n) (e : Tm E n u m) :=
   match p,q with
   | .zero,.zero => e
@@ -64,8 +65,8 @@ def rules (answers : Answers E) : IC (Judgment E) :=
     ([kind .empty A .star] ─── has .empty (unhandled t) A) ⊕ᵢ
     ([kind .empty A .star] ─── has .empty (barrier t) A))
 
-/-- `body` は区間への穴埋めを項変数への代入で表す。
-型抽象を越える捕捉と、対応する区切りがない場合は `top` で区別する。 -/
+/-- `body` expresses filling the segment by term variable substitution. `top` distinguishes
+capture across type abstraction from absence of a matching delimiter. -/
 inductive Root (seg : Segments (Config E)) : ∀ i, Config E i → Config E i → Prop where
   | take (Γ Δ : Env E n u m) (body : Tm E n u (m+1)) (k : Tm E n u m → Tm E n u m)
       (p q : Form) (t : Nat) (A B : Ty E n) (f : Tm E n u m) :

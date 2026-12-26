@@ -1,8 +1,9 @@
 import Languages.SystemFC.System
 import Languages.SystemFC.Prelude
 
-/-! `ST` と `STRef` は状態を nominal、内容を representational とする。
-公開操作と、評価時にだけ導入する領域・位置・局所ストアは構文で区別する。 -/
+/-! `ST` and `STRef` use nominal roles for state and representational roles for contents. Syntax
+distinguishes public operations from regions, locations and local stores introduced only
+during evaluation. -/
 namespace Languages.SystemFC.ST
 open ETS ETS.Binding Kind Role Cat
 
@@ -40,8 +41,8 @@ def op (p : Prim) : Tm E n u m := path.right.node (.op p) ⟪⟫
 
 local infixr:70 " ⇒ₜ " => fn
 
-/-- GHC 9.8.4 の公開型。`newSTRef` は `∀a s`、他の参照操作は `∀s a`。
-`ST` と `STRef` の型引数に対するキャストには `Decl` の role を用いる。 -/
+/-- Public types in GHC 9.8.4. `newSTRef` uses `∀a s`; other reference operations use `∀s a`.
+Casts on type arguments of `ST` and `STRef` use the roles in `Decl`. -/
 def scheme : Prim → Ty E 0
   | .pure => all star (all star (tvar 1 ⇒ₜ st (tvar 0) (tvar 1)))
   | .bind => all star (all star (all star (st (tvar 0) (tvar 1) ⇒ₜ
@@ -78,8 +79,8 @@ def storeSig (r l : Nat) (ts : Fin l → Ty E n) : LocalDecl E n :=
   path.right.node (.storeSig r l) fun i => inScope (ts i)
 
 namespace Runtime
-/-- 図7の動的な型宣言のうち、実行中の領域とヒープを破棄した領域を区別する。
-`run` とストア宣言の番号は実行中の領域だけを指す。 -/
+/-- Among the dynamic type declarations of Figure 7, distinguish active regions from those whose
+heaps have been discarded. IDs in `run` and store declarations refer only to active regions. -/
 inductive Region where
   | live (r : Nat)
   | retired (r : Nat)
@@ -111,14 +112,15 @@ instance : Decl ops E where
   get a := nomatch a
 
 variable [rt : Signature.Path ops E]
-/-- 内部で `ST` の両辺を `State# s → (# State# s, a #)` に展開して得る射影。
-引数の `State#` から状態の名目等式、戻り値の組から結果の表現等式を得る。 -/
+/-- Projections obtained by internally expanding `ST` on both sides to
+`State# s → (# State# s, a #)`. The `State#` argument yields nominal state equality; the returned tuple yields
+representational result equality. -/
 def stateCo (g : Co E n u) : Co E n u := rt.right.node .stateCo ⟪inScope g⟫
 def resultCo (g : Co E n u) : Co E n u := rt.right.node .resultCo ⟪inScope g⟫
 def seq (x y : Tm E n u m) : Tm E n u m := rt.right.node .seq ⟪inScope x,inScope y⟫
 def region (r : Region) : Ty E n := rt.right.node (.region r) ⟪⟫
 def loc (r : Region) (i : Nat) (A : Ty E n) : Tm E n u m := rt.right.node (.loc r i) ⟪inScope A⟫
-/-- 図7の飽和したアクション。位置の照合はアクションの実行時に行う。 -/
+/-- Saturated actions of Figure 7. Match locations when executing the action. -/
 def getST (s A : Ty E n) (x : Tm E n u m) : Tm E n u m :=
   rt.right.node .getST fun
     | .inl true => inScope s
@@ -143,8 +145,9 @@ private def Region.close (r : Nat) : Region → Region
   | .live t => if t = r then .retired t else .live t
   | .retired t => .retired t
 
-/-- `runST` の結果に残る領域名と位置に、破棄後も必要な宣言を残す。
-位置には内容型が付いている。型引数、等式の証拠、束縛子の下も同じ置換を受ける。 -/
+/-- Retain declarations needed after disposal for region names and locations remaining in the
+result of `runST`. Locations carry content types. Apply the same replacement in type
+arguments, equality evidence and under binders. -/
 def retire {P : Syntax} (r : Nat) {i}
     (t : Tree (SystemFC.ops ⊕ₛ P ⊕ₛ ops).container i) :
     Tree (SystemFC.ops ⊕ₛ P ⊕ₛ ops).container i :=

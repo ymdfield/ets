@@ -1,8 +1,9 @@
 import ExtensibleTypeSystem.Libraries.Fresh
 import ExtensibleTypeSystem.Libraries.Mode
 
-/-! 番号の対応を保つ決定的な評価の模倣。左だけで完結する局所計算は
-有限列でまとめて進め、その前後で左の項の大きさが減ることを要求する。 -/
+/-! Simulation of deterministic evaluation preserving a correspondence between identifiers.
+Advance local computations confined to the left in finite sequences, requiring the left term
+to shrink across each sequence. -/
 namespace ETS.Fresh
 variable {T : Type} (D : Dynamics) (supply : ∀ i, D.Config i → Nat)
   (term : ∀ i, D.Config i → T) (weight : T → Nat) (R : Names → T → T → Prop)
@@ -53,8 +54,8 @@ theorem Simulation.forward (final : ∀ {x y W}, D.Final i x → R W (term i x) 
       exact ⟨_,.cons a l,f⟩
     · exact ih _ b (y := y) v u
 
-/-- 逆方向では、右が収束するときに限り左の到達可能な構成の進行性を使う。
-右の残りの歩数が減らない場合は左の項の大きさが減る。 -/
+/-- In the reverse direction, use progress of reachable left configurations only when the right
+converges. If the remaining step count on the right does not decrease, the left term shrinks. -/
 theorem Simulation.backward
     (progress : ∀ {u v W}, D.Steps i x u → D.Converges i v →
       Valid W (supply i u) (supply i v) → R W (term i u) (term i v) → D.CanProgress i u)

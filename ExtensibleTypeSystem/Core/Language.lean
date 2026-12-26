@@ -2,7 +2,8 @@ import ExtensibleTypeSystem.Core.ReductionSemantics
 
 namespace ETS
 
-/-- 基盤言語が拡張を適用して構成する値。`Spec i` は一歩の前後で固定する情報。 -/
+/-- The value the base language constructs by applying an extension. `Spec i` specifies what stays
+fixed across a step. -/
 structure Language where
   Judgment : Type
   staticRules : IC Judgment

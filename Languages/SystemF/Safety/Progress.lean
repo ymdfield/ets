@@ -1,12 +1,12 @@
 import Languages.SystemF.Safety.Value
 
-/-! 定理1の有限実行への接続。型消去の後では、同じ消去結果を与える
-注釈付き項のうち一つについて、型の付く次の項を構成すればよい。 -/
+/-! Connect Theorem 1 to finite executions. After type erasure it suffices to construct a
+well-typed successor for one annotated term among those with the same erasure. -/
 namespace Languages.SystemF.WithST
 open ETS ETS.Binding ST.Erased
 
-/-- `.start` は公開項と任意の型付き途中構成を受け付けるため、`.eval` と
-同じ範囲の途中構成で健全性を要求する。 -/
+/-- Since `.start` accepts public terms and arbitrary typed intermediate configurations, require
+soundness for the same range of intermediate configurations as `.eval`. -/
 theorem eval_soundness_iff : Soundness WithST ↔ SoundnessAt WithST .eval := by
   refine ⟨fun h => ?_,soundness_of_eval⟩
   obtain ⟨prog,pres⟩ := (ETS.soundness_iff WithST .start).mp h
@@ -31,13 +31,14 @@ theorem eval_soundness_iff : Soundness WithST ↔ SoundnessAt WithST .eval := by
     exact pres (.inr x) (.inr y) A t (.under (D := WithST.dyn) (i := .eval)
       (c := x) (d := y) (.inr .executing) step)
 
-/-- 公開項の消去後からの有限列に制限すると、系6.4 の進行性が得られる。 -/
+/-- Restricting to finite sequences starting after erasure of a public term gives progress in
+Corollary 6.4. -/
 theorem erasureSafety_of_soundness (h : Soundness WithST) : ErasureSafety := by
   intro e A t z steps
   exact (eval_soundness_iff.mp h _ z A (compile_ok t) steps).2
 
-/-- 型保存と進行性を同時に示すための一歩の条件。`issued_step` が領域番号の
-上界を保ち、`step_unique` が構成した遷移先と任意の遷移先の一致を保証する。 -/
+/-- One-step conditions for proving preservation and progress together. `issued_step` preserves
+the region ID bound; `step_unique` equates any successor with the constructed one. -/
 theorem soundness_iff : Soundness WithST ↔
     ∀ (n : Nat) (e : Closed WithST.ops) (A : Ty WithST.source 0),
       Derives WithST.staticRules (.annotated (.has Fin.elim0 e (Signature.extendRight ST.Runtime.ops A))) →
@@ -90,8 +91,9 @@ private def Advance (limit : Nat) (Γ : Env WithST.ops n m) (t : Tm WithST.ops n
   ∀ δ, Locations Γ δ → size (Untyped.subst δ (erase t)) < limit+1 →
     value (Untyped.subst δ (erase t)) = false → ∀ next, Move Γ δ next (Untyped.subst δ (erase t)) A
 
-/-- §4.4。型抽象・型適用・局所宣言は消去後の大きさを変えないので
-型付けの部分導出に帰納する。`run` の本体と関数が要求する引数は真に小さい。 -/
+/-- §4.4. Induct on typing subderivations since type abstractions, type applications and local
+declarations leave erased size unchanged. The body of `run` and arguments demanded by
+functions are strictly smaller. -/
 theorem eval_succ {limit} (smaller : EvalBelow limit) (runs : RunBelow limit) :
     EvalBelow (limit+1) := by
   rintro n m Γ δ e A refs ⟨t,u,rfl⟩
@@ -176,7 +178,7 @@ local notation "L" => (D.active r k)
 local notation "Δ" => (extendStore Γ L W)
 local notation "η" => (resolveEnv δ L)
 
-/-- 位置の消去結果を固定し、型だけを改名する。 -/
+/-- Fix the erasure of locations and rename only types. -/
 def Embeds (Ξ : Env WithST.ops p q) (ε : Fin q → Expr) (Γ : Env WithST.ops n m)
     (δ : Fin m → Expr) (a : Fin p → Fin n) :=
   ∀ i, ∃ j, Γ j = renameTy a (Ξ i) ∧ δ j = ε i
@@ -186,8 +188,9 @@ theorem Embeds.keep {a : Fin p → Fin n} (h : Embeds Ξ ε Γ δ a) {e A}
   exact t.rename a (fun i => Classical.choose (h i))
     (fun i => (Classical.choose_spec (h i)).1) (fun i => (Classical.choose_spec (h i)).2)
 
-/-- 実行の一歩で増え得るのは、現領域のセルと終了済み領域の宣言である。
-外側の型変数と現領域は固定し、同じヒープを参照する継続の型付けも保つ。 -/
+/-- An execution step may add cells in the current region and declarations of completed regions.
+Fix outer type variables and the current region, preserving typing of continuations referring
+to the same heap. -/
 def Grows (Γ : Env WithST.ops n m) (δ : Fin m → Expr) (W : StoreTy WithST.ops n (D.active r k))
     {F : Scope} (U : StoreTy WithST.ops n (F.active r l))
     (a : Fin (n+(D.regions+1)) → Fin (n+(F.regions+1))) :=
@@ -218,8 +221,8 @@ private def join (D E : Scope) : Scope where
     (fun i => ((D.address i).1.castAdd E.regions,(D.address i).2))
     (fun i => (Fin.natAdd D.regions (E.address i).1,(E.address i).2))
 
-/-- `hide E` の宣言を `run` に移す。現領域のセルは常に先頭に置き、
-追加する位置の内容型に現れる外側の型変数は `a` で移す。 -/
+/-- Move declarations from `hide E` to `run`. Keep current-region cells first and use `a` to map
+outer type variables in the content types of added locations. -/
 theorem scope_extend {a} (heap : HeapOK Γ δ W h) (emb : Embeds Ξ ε Δ η a)
     (E : Scope) (V : StoreTy WithST.ops p E) :
     ∃ (F : Scope) (U : StoreTy WithST.ops n (F.active r k))
@@ -325,8 +328,8 @@ private theorem Realizes.set {x y s A} (t : Realizes Γ δ x (stref s A)) (u : R
   refine Realizes.app (Realizes.app ⟨_,annotated_iff.mpr (set_typed Γ s A),?_⟩ t) u
   apply congrArg (Tree.node _); funext j; cases j
 
-/-- `pure` なら元のヒープと返す項、その他のアクションなら一歩後の
-ヒープとアクションを型付けする。いずれも局所宣言の追加を許す。 -/
+/-- For `pure`, type the original heap and returned term; for other actions, type the heap and
+action after one step. Allow additional local declarations in both cases. -/
 def ExecResult (Γ : Env WithST.ops n m) (δ : Fin m → Expr) (W : StoreTy WithST.ops n (D.active r k))
     (h : Fin k → Expr) (next : Nat) (e : Expr) (A : Ty WithST.ops (n+(D.regions+1))) :=
   ∃ (F : Scope) (l : Nat) (U : StoreTy WithST.ops n (F.active r l)) (g : Fin l → Expr)
@@ -446,8 +449,8 @@ def ExecBelow (limit : Nat) :=
     Realizes (extendStore Γ (D.active r k) W) (resolveEnv δ (D.active r k)) e (st (region n D) A) →
     size e < limit → ∀ next, ExecResult Γ δ W h next e A
 
-/-- `hide` の内側では状態型の添字が変わる。外側の実行中の領域への
-改名を追跡し、各操作の型引数に同じ改名を施す。 -/
+/-- Inside `hide` the state type index changes. Track renaming into the active outer region and
+apply the same renaming to each operation's type arguments. -/
 private theorem exec_value {limit} (ev : EvalBelow (limit+1)) (ex : ExecBelow limit)
     (refs : Locations Γ δ) {s T} (v : View Ξ ε e (st s T)) (lt : size e < limit+1) :
     ∀ {D : Scope} {W : StoreTy WithST.ops n (D.active r k)}
@@ -531,8 +534,8 @@ theorem ExecResult.run {T : Ty WithST.ops n}
 
 end
 
-/-- §4.4 の判断の順序を帰納段の中で表す。同じ大きさでは必ず通常評価を
-先に示す。ヒープに格納した項の大きさには制約を置かない。 -/
+/-- Encode the judgment order of §4.4 within the induction step. At equal size always prove
+ordinary evaluation first. Place no bound on the size of heap terms. -/
 theorem simultaneous (limit : Nat) : EvalBelow limit ∧ ExecBelow limit := by
   induction limit with
   | zero =>
@@ -566,7 +569,8 @@ theorem eval_next (next : Nat) {t : Closed WithST.ops} {A}
     rw [id] at s
     exact .inr ⟨j,y,s,ty⟩
 
-/-- 定理1。公開項を含む開始判断の任意の型付き構成からの有限実行。 -/
+/-- Theorem 1. Finite executions from any typed configuration of the initial judgment, including
+public terms. -/
 theorem soundness : ETS.Soundness WithST := by
   apply soundness_iff.mpr
   intro next e A t _
@@ -579,7 +583,7 @@ theorem progress : ETS.Progress WithST :=
 
 theorem erasureSafety : ErasureSafety := erasureSafety_of_soundness soundness
 
-/-- 観測付きの一歩は、型付けから構成した一歩と根の観測まで一致する。 -/
+/-- An observed step agrees with the step derived from typing down to the root observation. -/
 theorem isolation {z z' : State} {A b} (ok : OK WithST .eval z A)
     (s : WithST.dyn.Tick access .eval z true z' b) : b = true := by
   obtain ⟨n,e⟩ := z
@@ -589,8 +593,8 @@ theorem isolation {z z' : State} {A b} (ok : OK WithST .eval z A)
       (Demand.final_value v) ⟨z',s.step⟩)
   · exact (Demand.tick_unique s step).2
 
-/-- §4.4。閉じた公開項から到達した任意の構成について、型付きの証人と
-進行性を得る。任意の文脈の根で行う次の読書きも現領域の範囲内に限る。 -/
+/-- §4.4. Obtain a typed witness and progress for any configuration reached from a closed public
+term. The next root read or write in any context is also confined to the current region. -/
 theorem typeSafety {e A} (t : Typed e A) {z : State}
     (steps : WithST.dyn.Steps .eval (0,compile e) z) :
     OK WithST .eval z A ∧ WithST.dyn.CanProgress .eval z ∧
@@ -598,8 +602,8 @@ theorem typeSafety {e A} (t : Typed e A) {z : State}
   obtain ⟨ok,prog⟩ := eval_soundness_iff.mp soundness _ _ _ (compile_ok t) steps
   exact ⟨ok,prog,fun _ _ s => isolation ok s⟩
 
-/-- 定理1の隔離。任意の評価文脈の穴で起きる読出し・書込みの位置は、
-その穴のヒープに属する。根規則が検査しない領域番号の一致も従う。 -/
+/-- Isolation in Theorem 1. Every read or write in the hole of any evaluation context targets a
+location in that hole's heap. Even the region ID, unchecked by the root rule, must agree. -/
 theorem access_isolated {e A} (t : Typed e A) {next s i : Nat} {H : Heap 0} {x : Expr}
     (E : Ctx WithST.dyn.Frame (.exec r) .eval)
     (steps : WithST.dyn.Steps .eval (0,compile e)
@@ -611,7 +615,7 @@ theorem access_isolated {e A} (t : Typed e A) {next s i : Nat} {H : Heap 0} {x :
   rcases op with rfl | ⟨z,rfl⟩ <;>
     change (true && decide (s = r ∧ i < H.1)) = true at h <;> simpa using h
 
-/-- `eqSTRef` の引数がともに位置に到達すると、両者の領域番号は一致する。 -/
+/-- Once both arguments of `eqSTRef` reach locations, their region IDs agree. -/
 theorem comparison_isolated {z : State} {A next r i t j}
     (E : Ctx WithST.dyn.Frame .eval .eval)
     (ok : OK WithST .eval z A)
@@ -635,8 +639,8 @@ private theorem resolved {D : Scope} (t : Body WithST.ops 0 0 D) :
     Untyped.subst (resolveEnv ∅δ D) (erase t) = resolve D (erase t) :=
   (resolveEnv_eq ∅δ D _).symm.trans (TwoLevel.subst_id (Untyped.ops ⊕ₛ target) (resolve D (erase t)))
 
-/-- `.exec r` の結果型は状態変数一つの下で固定される。ストアの内容型だけは
-実行中に追加された局所宣言を参照してよい。 -/
+/-- The result type of `.exec r` is fixed under one state variable. Only store content types may
+refer to local declarations added during execution. -/
 theorem exec_ok {next : Nat} {H : Heap 0} {e : Expr} {B : Ty WithST.source 1} :
     OK WithST (.exec r) (next,H,e) B ↔
       issued next (Erased.run r H e) ∧

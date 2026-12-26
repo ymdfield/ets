@@ -1,7 +1,8 @@
 import Languages.SystemF.System
 
-/-! System F の型消去先。項の束縛だけを残し、評価文脈は関数位置に限る。
-通常評価を拡張する API は、構文 `E` と評価時に引き回す状態 `S` を選ぶ。 -/
+/-! Target of System F type erasure. Retain only term binders and restrict evaluation contexts to
+function position. APIs extending ordinary evaluation choose syntax `E` and threaded
+evaluation state `S`. -/
 namespace Languages.SystemF.Untyped
 open ETS ETS.Binding
 
@@ -55,8 +56,8 @@ theorem subst_lam (σ : Fin m → Term E k) (b : Term E (m+1)) :
     Prod.ext (TwoLevel.up_zero _ _) rfl
   erw [eq]; rfl
 
-/-- 名前呼びの β 簡約。自由変数を閉じてから引数を代入しても、
-開いた本体の末尾の変数を先に置き換えても、同じ項になる。 -/
+/-- Call-by-name β-reduction. Closing free variables before substituting the argument gives the
+same term as first replacing the last variable of the open body. -/
 theorem close_beta (δ : Fin m → Term E 0) (b : Term E (m+1)) (x : Term E m) :
     subst (fun _ => subst δ x) (subst (liftSub 1 δ) b) = subst δ (subst (snoc var x) b) := by
   rw [subst_subst,subst_subst]
@@ -69,8 +70,8 @@ theorem close_beta (δ : Fin m → Term E 0) (b : Term E (m+1)) (x : Term E m) :
     refine Eq.trans ?_ (TwoLevel.subst_id (ops ⊕ₛ E) (δ j))
     exact congrArg (fun σ : Fin 0 → Term E 0 => subst σ (δ j)) (funext fun i => nomatch i)
 
-/-- 項の関係が束縛子の下で保たれることを、同じ帰納法から二度使う。
-最初は両側を同じ変数へ改名し、次に関係を満たす任意の項を代入する。 -/
+/-- Use preservation of the term relation under binders twice from the same induction. First
+rename both sides to the same variable, then substitute arbitrary related terms. -/
 def Parallel (R : ∀ {m}, Term E m → Term E m → Prop) :=
   ∀ (P : ∀ {m k}, (Fin m → Term E k) → (Fin m → Term E k) → Prop),
     (∀ {m k} {σ τ : Fin m → Term E k}, P σ τ → ∀ i, R (σ i) (τ i)) →

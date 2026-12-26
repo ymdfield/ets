@@ -1,6 +1,6 @@
 import Languages.SystemF.Erasure
 
-/-! 名前呼びの多相不動点。`fix @A f` は `f` を先に評価せず一段展開する。 -/
+/-! Call-by-name polymorphic fixed point. `fix @A f` unfolds once without first evaluating `f`. -/
 namespace Languages.SystemF
 open ETS ETS.Binding
 

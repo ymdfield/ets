@@ -1,8 +1,9 @@
 import Languages.SystemFC.LocalState.Projection.Cost
 import Languages.SystemFC.LocalState.Regions.Focus
 
-/-! 型付きの終了判断から消去後の値を取り出す。型変数の数は制限しない。
-型抽象の下も含め、項変数のない評価位置だけが開始判断から要求される。 -/
+/-! Extract erased values from typed final judgments. Type variable counts are unrestricted. The
+initial judgment requires only evaluation positions without term variables, including under
+type abstractions. -/
 namespace Languages.SystemFC.WithST.Erased
 open ETS ETS.Binding
 
@@ -102,7 +103,8 @@ theorem erase_modify (s A) (x y : Tm ops n u 0) :
   constructor <;> simp only [ST.updateBody,ST.bindM,ST.writeSTRef,ST.readSTRef,ST.op2,
     erase_app,erase_tapp,erase_lam,erase_seq,erase_op,lift,erase_var] <;> rfl
 
-/-- 管理歩は消去像を保ち、費用を真に減らす。通常の一歩では費用を制限しない。 -/
+/-- Administrative steps preserve erasure and strictly decrease cost. Ordinary steps have no cost
+bound. -/
 def Image (i : Mode) (x y : Config i) (a b : Cost) :=
   (x = y ∧ Cost.Drops a b) ∨ dyn.Step i x y
 

@@ -1,9 +1,9 @@
 import Languages.SystemF.Counterexample.OldDemand
 import Languages.SystemF.Counterexample.Strict
 
-/-! 系4の反例。`Λα. λx:α. caseUnit (probe x) (λy:α. y)` は
-`α` の値を検査せずに `x` の評価だけを要求する。単位型への特殊化で
-両引数を要求するため、`Old.one_survives` を満たさない。 -/
+/-! Counterexample to Corollary 4. `Λα. λx:α. caseUnit (probe x) (λy:α. y)` demands evaluation of
+`x` without inspecting a value of `α`. At unit type it demands both arguments, violating
+`Old.one_survives`. -/
 namespace Languages.SystemF.WithST
 open ETS ETS.Binding Languages.SystemF.ST ST.Erased
 local notation "ι" => Signature.extendRight ST.ops

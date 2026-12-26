@@ -2,8 +2,8 @@ import Languages.SystemFC.LocalState.Regions.Focus
 import Languages.SystemFC.LocalState.Typing.Primitives
 import Languages.SystemFC.LocalState.Typing.Formation
 
-/-! 定理1の経路補題。`exec` の途中では、キャストの内側の型 T は
-構文上 ST とは限らない。現領域のアクションへの表現等式を経路に沿って合成する。 -/
+/-! Path lemma for Theorem 1. During `exec` the type T inside a cast need not be syntactically ST.
+Compose representational equalities along the path to an action in the current region. -/
 namespace Languages.SystemFC.WithST
 open ETS ETS.Binding Languages.SystemFC.ST ST.Runtime Kind Role
 open Base (coRefl coSub coTrans)

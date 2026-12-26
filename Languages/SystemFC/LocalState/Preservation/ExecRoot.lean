@@ -1,7 +1,7 @@
 import Languages.SystemFC.LocalState.Stack.Endpoints
 
-/-! 実行規則を適用できる位置では、未評価の継続を含めてヒープとアクションが
-`unstacked` である。割当ての際はセル列の末尾だけが増える。 -/
+/-! Where an execution rule applies, the heap and action, including unevaluated continuations, are
+`unstacked`. Allocation extends only the tail of the cell sequence. -/
 namespace Languages.SystemFC.WithST
 open ETS ETS.Binding Languages.SystemFC.ST ST.Runtime
 variable {g : WithPrelude source} {n r u m : Nat} {Γ : Env ops n 0 0} {w : World ops}

@@ -2,8 +2,9 @@ import Languages.SystemFC.LocalState.Typing.Static
 import Languages.SystemFC.LocalState.Regions.Access
 import Languages.SystemFC.Safety.Typing.Types
 
-/-! 評価位置で参照できる領域。`Stack.wrap` が穴の外に課す条件は
-`unstacked` の構成に対する全称命題なので、帰納法でその証人も保持する。 -/
+/-! Regions visible at evaluation positions. Since `Stack.wrap` imposes a universal condition on
+`unstacked` configurations outside the hole, retain a witness for this predicate during
+induction as well. -/
 namespace Languages.SystemFC.WithST
 open ETS ETS.Binding Languages.SystemFC.ST ST.Runtime
 
@@ -11,8 +12,8 @@ variable {g : WithPrelude source} {w : World ops} {i j : ST.Mode ops}
 
 local notation "S" => (SystemFC.ops ⊕ₛ WithST.ops)
 
-/-- 評価が降りる部分木に現れる位置、ヒープ、キャストの証拠を検査する。
-割当て時に使う状態型の等式は経路上のキャストから得る。 -/
+/-- Check locations, heaps and cast evidence in subtrees visited by evaluation. Derive state type
+equality for allocation from casts along the path. -/
 def present (w : World ops) : ∀ {i}, Tree (S).container i → Prop
   | ⟨.tm,_⟩, .node (.inr (.inl .app)) f => present w (f true) ∧ present w (f false)
   | ⟨.tm,_⟩, .node (.inr (.inl (.tabs _))) f => present w (f ())
@@ -176,7 +177,7 @@ theorem context_world (E : Ctx (Frames g) i j) (a : World ops × ST.Config ops i
   | hole => rfl
   | wrap _ _ ih => exact ih
 
-/-- 任意の終了済み番号は、その後の型付き構成ではどの実行判断の領域にもならない。 -/
+/-- No retired ID can be the region of any execution judgment in a subsequent typed configuration. -/
 theorem no_retired_exec {Γ : Env ops n u m} {r t : Nat}
     {z : State ops n u m} {A : ST.Spec ops j} {a : World ops × ST.Config ops j}
     (E : Ctx (Frames g) (exec n u m Γ r) j)

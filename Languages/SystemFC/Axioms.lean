@@ -1,6 +1,7 @@
 import Languages.SystemFC.Static
 
-/-! 付録 B と F.1。大域環境の整形式性と、進行性に追加で必要な公理の制約。 -/
+/-! Appendices B and F.1. Well-formedness of the global environment and additional axiom
+constraints for progress. -/
 namespace Languages.SystemFC
 open ETS ETS.Binding Kind Role
 

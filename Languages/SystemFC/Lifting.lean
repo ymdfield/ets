@@ -1,6 +1,6 @@
 import Languages.SystemFC.Static
 
-/-! 付録 E.1 の順序付き lifting と付録 A.3 の S_KPush。 -/
+/-! Ordered lifting from Appendix E.1 and S_KPush from Appendix A.3. -/
 namespace Languages.SystemFC
 open ETS ETS.Binding Kind Role
 

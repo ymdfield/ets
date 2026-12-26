@@ -1,6 +1,7 @@
 import Languages.SystemFC.System
 
-/-! タグごとに回答型を固定する区切り。通常の評価が終了したら区切りを外す。 -/
+/-! Delimiters with a fixed answer type per tag. Remove the delimiter when ordinary evaluation
+finishes. -/
 namespace Languages.SystemFC
 open ETS ETS.Binding Mode Judgment
 

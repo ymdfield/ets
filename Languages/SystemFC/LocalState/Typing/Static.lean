@@ -1,8 +1,8 @@
 import Languages.SystemFC.Composition
 import Languages.SystemFC.Safety.Typing.Inversion
 
-/-! 合成後の静的導出。構成の型付けだけが右側の判断を結論とし、
-左側の判断の導出は `rules` の導出と一致する。 -/
+/-! Composed static derivations. Only configuration typing concludes a right-hand judgment.
+Derivations of left-hand judgments coincide with derivations of `rules`. -/
 namespace Languages.SystemFC.WithST
 open ETS Languages.SystemFC.ST
 variable {g : WithPrelude source}

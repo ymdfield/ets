@@ -1,7 +1,7 @@
 import Languages.SystemFC.LocalState.Preservation.LiftPlain
 
-/-! FC の根規則。型 β のみが動的宣言を変更する。キャストの移動では
-値の評価経路を再利用し、外側のフレームだけを置き換える。 -/
+/-! FC root rules. Only type β changes dynamic declarations. Moving casts reuses the value's
+evaluation path, replacing only outer frames. -/
 namespace Languages.SystemFC.WithST
 open ETS ETS.Binding Languages.SystemFC.ST ST.Runtime
 variable {g : WithPrelude source} {n : Nat} {Γ : Env ops n 0 0}

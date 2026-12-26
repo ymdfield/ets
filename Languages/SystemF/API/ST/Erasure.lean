@@ -1,8 +1,8 @@
 import Languages.SystemF.API.Fix
 import Languages.SystemF.API.ST.Store
 
-/-! Moggi & Sabry (2001) §6.1。型抽象・型適用・ラムダの型注釈を消す。
-参照の同一性を比較するため、領域番号と番地は残す。 -/
+/-! Moggi & Sabry (2001), §6.1. Erase type abstractions, type applications and lambda type
+annotations. Retain region IDs and addresses to compare reference identity. -/
 namespace Languages.SystemF
 open ETS ETS.Binding
 
@@ -160,7 +160,7 @@ private theorem project_rename {i} (t : Tree syntaxST.container i) : Reindexed t
       erw [TwoLevel.lift_ren_term_zero,TwoLevel.lift_ren_term_zero]
       first | exact ih true f g | exact ih false f g
 
-/-- §4.2。消去後に残るのは項変数の改名だけで、束縛された位置の番地は変わらない。 -/
+/-- §4.2. Only term variable renaming survives erasure. Addresses of bound locations stay fixed. -/
 theorem erase_rename {p q} (f : Fin n → Fin p) (g : Fin m → Fin q) (e : Tm WithST.ops n m) :
     erase (rename f g e) = Untyped.rename g (erase e) :=
   project_rename e (v := fun _ => p) (fun _ => f) g
@@ -203,7 +203,8 @@ private def Preserved : ∀ {i}, Tree syntaxST.container i → Prop
       project (TwoLevel.subst syntaxST (s := .tm) (γ := (u,m)) (δ := (v,q)) (σ,s) t) =
         Untyped.subst (fun j => project (s j)) (project t : Term m)
 
-/-- 型束縛は消え、項束縛の数だけ代入を延長する。局所ストアの位置も項束縛である。 -/
+/-- Type binders disappear. Extend the substitution by the number of term binders, including local
+store locations. -/
 private theorem project_lift {u v q} (σ : TwoLevel.Images syntaxST u v)
     (s : Fin m → TwoLevel.Tm syntaxST v q) (k : TwoLevel.Counts Unit) (l : Nat)
     {x : TwoLevel.Tm syntaxST (extend u k) (m+l)} (ih : Preserved x) :
@@ -273,13 +274,14 @@ private theorem project_subst {i} (t : Tree syntaxST.container i) : Preserved t 
       erw [TwoLevel.lift_term_zero,TwoLevel.lift_term_zero]
       first | exact ih true σ s | exact ih false σ s
 
-/-- §4.2 の同時代入を消去すると、消去した項の代入だけが残る。 -/
+/-- Erasing simultaneous substitution from §4.2 leaves only substitution of erased terms. -/
 theorem erase_subst {p q} (σ : Fin n → Ty WithST.ops p) (s : Fin m → Tm WithST.ops p q)
     (e : Tm WithST.ops n m) :
     erase (subst σ s e) = Untyped.subst (erase ∘ s) (erase e) :=
   project_subst e (v := fun _ => p) (fun _ => σ) s
 
-/-- 型代入は、開いた型変数を含む結果項でも、消去後の項を変えない。 -/
+/-- Type substitution leaves the erased term unchanged even when the result contains free type
+variables. -/
 theorem erase_subst_types {p} (σ : Fin n → Ty WithST.ops p) (e : Tm WithST.ops n m) :
     erase (subst σ var e) = erase e :=
   (erase_subst σ var e).trans (TwoLevel.subst_id syntaxU (erase e))
@@ -287,7 +289,7 @@ theorem erase_subst_types {p} (σ : Fin n → Ty WithST.ops p) (e : Tm WithST.op
 def compile (t : Tm WithST.source n m) : Term m :=
   erase (Signature.extendRight ST.Runtime.ops t)
 
-/-- ラムダの本体や入れ子のストアを含め、領域番号の再利用を防ぐ。 -/
+/-- Prevent reuse of region IDs, including in lambda bodies and nested stores. -/
 def issued (next : Nat) : ∀ {i}, Tree (Untyped.ops ⊕ₛ target).container i → Prop
   | ⟨.ty,_⟩, _ => True
   | ⟨.tm,_⟩, .node a c =>
@@ -385,7 +387,8 @@ private theorem substituted {i} (t : Tree syntaxU.container i) : Substituted n t
         simp only [Fin.addCases_right]
         exact ⟨trivial,fun j => nomatch j⟩
 
-/-- β 簡約の本体と引数に出現する領域番号の上界を、代入の下で保つ。 -/
+/-- Preserve an upper bound on region IDs in the body and argument of a β-redex under
+substitution. -/
 theorem subst {s : Fin m → Term k} {t : Term m}
     (h : issued n t) (ok : ∀ j, issued n (s j)) : issued n (Untyped.subst s t) :=
   substituted t (TwoLevel.tvar _) s ok h

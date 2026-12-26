@@ -1,8 +1,8 @@
 import Languages.SystemF.API.ST.Dynamics
 
-/-! System F + fix + ST。ソースの型付けには System F と各 API の規則を使う。
-開始判断では公開項を一度だけ消去し、その後は消去した項に対して評価を続ける。
-実行時の型付けでは型注釈と局所ストア型を補った項を証人とする。 -/
+/-! System F + fix + ST. Source typing uses System F and API rules. The initial judgment erases a
+public term once, then evaluates erased terms. Runtime typing uses a witness term with type
+annotations and local store types restored. -/
 namespace Languages.SystemF
 open ETS ETS.Binding
 
@@ -18,8 +18,8 @@ abbrev Spec : Mode → Type
   | .start | .eval => Ty WithST.source 0
   | .exec _ => Ty WithST.source 1
 
-/-- 公開項の型は消去前の項そのものに要求する。消去後は、同じ型を持ち、
-消去結果が現在の項と一致する注釈付きの項を要求する。 -/
+/-- Require the public term itself to have the type before erasure. After erasure require an
+annotated term of the same type erasing to the current term. -/
 def rules : IC Judgment :=
   let publicRules := (host WithST.source).rules ⊕ᵢ Fix.component.rules ⊕ᵢ primitives
   let internalRules := (host WithST.ops).rules ⊕ᵢ Fix.component.rules ⊕ᵢ primitives ⊕ᵢ runtime
@@ -38,8 +38,8 @@ def rules : IC Judgment :=
         ⋃ᵢ _ok : PLift (issued next z),
           IC.inferEach ⟨ps.1,Judgment.annotated ∘ ps.2⟩ (.execution next z B))
 
-/-- `exec r` は状態変数一つの下で結果型を固定する。
-`runST` の外側では型変数を含まない結果型を固定する。 -/
+/-- `exec r` fixes the result type under one state variable. Outside `runST` fix a result type
+with no type variables. -/
 def typingJudgment : ∀ i, Config i → Spec i → Judgment
   | .start, .inl e, A => .source (.has Fin.elim0 e A)
   | .start, .inr (n,e), A => .running n e (Signature.extendRight Runtime.ops A)

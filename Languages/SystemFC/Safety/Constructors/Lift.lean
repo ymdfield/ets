@@ -1,8 +1,9 @@
 import Languages.SystemFC.Safety.Constructors.LiftUnique
 import Languages.SystemFC.Safety.Constructors.Constructor
 
-/-! 補題33。各変数の像は未置換の変数または指定された role の証拠である。
-型定数への適用では引数列全体を宣言の role に従って持ち上げる。 -/
+/-! Lemma 33. Each variable maps to an unsubstituted variable or evidence at the specified role.
+For applications of type constants lift the whole argument sequence according to declared
+roles. -/
 namespace Languages.SystemFC.Base
 open ETS ETS.Binding Role Kind
 variable {E : Syntax} [Decl E E] {D : IC (Judgment E)} {g : Parameter E} {n u m p v w l : Nat}

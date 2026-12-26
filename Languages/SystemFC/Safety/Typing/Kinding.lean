@@ -1,7 +1,7 @@
 import Languages.SystemFC.Safety.Typing.Types
 
-/-! FC の kind 規則が参照するのは型変数の宣言と文脈の整形式性だけである。
-全称型の下では代入元と代入先の両方に同じ kind の変数を加える。 -/
+/-! FC kinding rules consult only type variable declarations and context well-formedness. Under
+universal types add a variable of the same kind to both substitution source and target. -/
 namespace Languages.SystemFC.Base
 open ETS ETS.Binding Judgment Kind Role
 
@@ -265,8 +265,8 @@ theorem typeContextTypes {E : Syntax} (ks : Fin n → Kind) : (typeContext (E :=
 section
 variable {E : Syntax}
 
-/-- 通常の束縛では変わらず、局所宣言の追加で保たれる任意の性質を移す。
-ST では「領域 r が宣言済み」を代入する。 -/
+/-- Transport any property invariant under ordinary binding and preserved by adding local
+declarations. For ST instantiate it with “region r is declared”. -/
 def Supports (Γ : Env E n u m) (Δ : Env E p v w) :=
   ∀ (P : ∀ {i j k}, Env E i j k → Prop),
     (∀ {i j k} (Ξ : Env E i j k) l, P (.ty Ξ l) ↔ P Ξ) →
@@ -290,7 +290,7 @@ theorem supportsTypes (ks : Fin n → Kind) (Δ : Env E p v w) : Supports (typeC
     rw [typeContextSucc]
     exact fun P t c x l h => ih _ P t c x l ((t ..).mp h)
 
-/-- FC の正則性証明が各拡張に要求する kind 判断の性質。 -/
+/-- Properties of kinding judgments required of each extension by FC regularity. -/
 class KindRules (D : IC (Judgment E)) : Prop where
   valid : ∀ {n u m} {Γ : Env E n u m} {A k}, Derives D (.kind Γ A k) → Derives D (.valid Γ)
   unique : ∀ {n u m} {Γ : Env E n u m} {A k l},

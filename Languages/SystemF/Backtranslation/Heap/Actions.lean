@@ -1,7 +1,8 @@
 import Languages.SystemF.Backtranslation.Heap.History
 
-/-! §8.1 の操作直前から `Give` まで。各操作の後に、継続内の参照が
-引き続き有効であることと、返却項の各出現に対する条件を同時に得る。 -/
+/-! §8.1, from just before an operation to `Give`. After each operation, establish both continued
+validity of references in the continuation and the conditions on each occurrence in the
+returned term. -/
 namespace Languages.SystemF.WithST.NoStrict.Replay
 open ETS ETS.Binding ST.Erased
 local infixl:70 " ◃ " => Untyped.app

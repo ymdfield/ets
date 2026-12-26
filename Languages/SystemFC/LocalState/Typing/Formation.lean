@@ -1,7 +1,8 @@
 import Languages.SystemFC.LocalState.Typing.Kinding
 import Languages.SystemFC.Safety.Typing.Formation
 
-/-! ストアを加えた文脈での型の形成と、状態引数の等式の導入・射影。 -/
+/-! Type formation in contexts extended with stores, and introduction and projection of state
+argument equality. -/
 namespace Languages.SystemFC.WithST
 open ETS ETS.Binding Languages.SystemFC.ST ST.Runtime Kind Role
 open Base (kindConst kindApp coRefl coSub coTyCon)

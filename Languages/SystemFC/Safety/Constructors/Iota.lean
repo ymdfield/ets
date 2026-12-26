@@ -1,7 +1,7 @@
 import Languages.SystemFC.Safety.Constructors.Constructor
 
-/-! S_Iota。親の引数は結果型から確定する。枝で新たに束縛した
-存在型変数、等式変数、項変数だけを構成子の実引数で置き換える。 -/
+/-! S_Iota. The result type determines parent arguments. Replace only the existential type,
+equality and term variables newly bound in the branch with actual constructor arguments. -/
 namespace Languages.SystemFC.Base
 open ETS ETS.Binding
 section

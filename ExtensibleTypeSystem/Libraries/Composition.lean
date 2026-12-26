@@ -2,14 +2,15 @@ import ExtensibleTypeSystem.Core.Safety
 import ExtensibleTypeSystem.Libraries.Scoped
 
 /-!
-直和の各成分は一段の規則だけを担当する。前提の導出、帰納法の仮定、
-フレームの穴での一歩はいずれも合成後の体系に関するもの。
+Each summand supplies only one layer of rules. Premise derivations, induction hypotheses and
+steps in frame holes all refer to the composed system.
 -/
 namespace ETS
 namespace IC
 variable {J : Type} {R X Y : IC J} {P : J → Prop}
 
-/-- `X` の各規則について、全体系 `R` での前提の導出と帰納法の仮定を受け取る。 -/
+/-- For each rule of `X`, take premise derivations in the full system `R` and the induction
+hypotheses. -/
 def Cases (R X : IC J) (P : J → Prop) : Prop :=
   ∀ ⦃j⦄ (s : X.Shape j), (∀ p, Derives R (X.next s p)) →
     (∀ p, P (X.next s p)) → P j
@@ -25,7 +26,7 @@ theorem Cases.derive (cases : Cases R R P) {j} (h : Derives R j) : P j := by
   induction h with
   | apply s ps ih => exact cases s ps ih
 
-/-- `X` の規則が最後に使われたこと。前提の導出は `X` に制限しない。 -/
+/-- The last rule belongs to `X`. Derivations of its premises need not be confined to `X`. -/
 def Last (R X : IC J) (j : J) := ∃ s : X.Shape j, ∀ p, Derives R (X.next s p)
 
 theorem invert {foreign : J → Prop} {j : J}
@@ -33,7 +34,7 @@ theorem invert {foreign : J → Prop} {j : J}
     (h : Derives (X.sum Y) j) (base : ¬ foreign j) : Last (X.sum Y) X j :=
   (Cases.derive (Cases.sum (fun _ s ps _ => Or.inr ⟨s, ps⟩) ext) h).resolve_left base
 
-/-- 規則の前提は、合成した体系 R で導出する。 -/
+/-- Derive rule premises in the composed system R. -/
 theorem last_inferFrom {ps : List J} {i j : J} :
     Last R (inferFrom ps i) j ↔ i = j ∧ ∀ p : Fin ps.length, Derives R (ps.get p) := by
   constructor
@@ -46,13 +47,14 @@ def Layer.runSum {I : Type} {A E : IC I} {M : I → I → Type}
   Layer.run (Layer.sum base extra) f t
 end IC
 
-/-- 項の最外構成子が拡張由来かどうか。子の構文には制約を課さない。 -/
+/-- Whether the outermost term constructor comes from the extension. Child syntax is unrestricted. -/
 def Tree.isExtra {C : Type} {B : Binding.Scopes C} {A E : Binding.Signature B} {s γ} :
     (A.sum E).Term s γ → Prop
   | .node (.inr (.inr _)) _ => True
   | .node (.inl _) _ | .node (.inr (.inl _)) _ => False
 
-/-- 開始判断で観測する終了形と一歩。別の評価判断を含む言語でも同じ形で扱う。 -/
+/-- Final forms and steps observed at the initial judgment, uniformly for languages with other
+evaluation judgments as well. -/
 structure Evaluation (C : Type) where
   final : C → Prop
   step : C → C → Prop
@@ -64,8 +66,8 @@ namespace Evaluation
 variable {C A : Type} {D : Evaluation C} {use : C → A → C → A → Prop}
     {t u : C} {a b : A}
 
-/-- `use` は型の合う消去操作を一つ施す関係。値の集合 `V` は消去後に
-一歩進むか、再び `V` に属する。部分適用を値とする API もこの条件で扱える。 -/
+/-- `use` applies one type-compatible eliminator. After elimination, a value in `V` can step or
+again belongs to `V`. This also covers APIs where partial applications are values. -/
 def Ready (D : Evaluation C) (use : C → A → C → A → Prop) (t : C) (a : A) :=
   (∃ V : C → A → Prop, V t a ∧ ∀ x T, V x T →
     D.final x ∧ ∀ y U, use x T y U → V y U ∨ ∃ d, D.step y d) ∨ ∃ d, D.step t d
@@ -117,7 +119,7 @@ theorem Frames.combine {F G : L.dyn.Mode → L.dyn.Mode → Type}
   · exact left a
   · exact right b
 
-/-- `L` に追加された評価判断も型保存の対象。 -/
+/-- Preservation also covers evaluation judgments added to `L`. -/
 theorem compose (prog : Progress L) (roots : Roots L L.dyn.root)
     (frames : Frames L (F := L.dyn.Frame) L.dyn.fill) : Progress L ∧ Preservation L := by
   refine ⟨prog, ?_⟩
@@ -130,7 +132,7 @@ theorem compose (prog : Progress L) (roots : Roots L L.dyn.root)
 section Family
 variable {G : Type u} (lang : G → Language) (wf good : G → Prop)
 
-/-- 型保存の前提に加え、進行性と健全性には `good` を課す。 -/
+/-- Progress and soundness require `good` in addition to the preservation hypotheses. -/
 def progressGoal := ∀ g, wf g → good g → Progress (lang g)
 def preservationGoal := ∀ g, wf g → Preservation (lang g)
 def soundnessGoal := ∀ g, wf g → good g → Soundness (lang g)

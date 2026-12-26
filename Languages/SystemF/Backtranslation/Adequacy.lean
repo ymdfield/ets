@@ -1,8 +1,8 @@
 import Languages.SystemF.Backtranslation.Exec.Run
 import Languages.SystemF.Observation.Preservation
 
-/-! §8.4。どちらか一方が収束すれば、その評価の長さを超える接頭列は
-存在しない。その歩数での対応から単位型の値が得られる。 -/
+/-! §8.4. If either side converges, no prefix exceeds its evaluation length. Correspondence at
+that length yields a value of unit type. -/
 namespace Languages.SystemF.WithST.NoStrict
 open ETS ST.Erased Replay
 
@@ -33,12 +33,13 @@ theorem adequate : Adequate translation := by
     obtain ⟨k,b⟩ := Far.bound c
     exact (both k fun l => b l.2).1
 
-/-- 系4。正格更新を含まない旧型の閉項は、同じ条件を満たす全公開文脈で
-ある `WithFix` の閉項と収束の有無が一致する。 -/
+/-- Corollary 4. For each closed term of old type without strict updates, some closed `WithFix`
+term agrees on convergence in every public context satisfying the same restriction. -/
 theorem oldDefinability : OldDefinability :=
   definability_of_translation adequate
 
-/-- 定理3。正格更新を含まない公開文脈は、`WithFix` で文脈同値な閉項を区別できない。 -/
+/-- Theorem 3. Public contexts without strict updates cannot distinguish closed terms contextually
+equivalent in `WithFix`. -/
 theorem contextualPreservation : ContextualPreservation :=
   preservation_of_definability oldDefinability
 

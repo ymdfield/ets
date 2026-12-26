@@ -1,8 +1,8 @@
 import Languages.SystemFC.API.ST.Syntax
 
-/-! 局所ストアと型付け。ストア型と各セルの内容は同じ長さを持つ。
-実行中はストア宣言で位置を型付けする。終了時にセル型を動的宣言に移し、
-位置の型注記を同じ宣言と照合する。 -/
+/-! Local stores and typing. Store types and cell contents have equal lengths. During execution,
+store declarations type locations. At exit move cell types to dynamic declarations and check
+location type annotations against those same declarations. -/
 namespace Languages.SystemFC.ST
 open ETS ETS.Binding Kind Role
 
@@ -29,8 +29,9 @@ variable [Signature.Path Runtime.ops E]
 def closeRun (r : Nat) (z : State E n u m) : Tm E n u m :=
   run r z.1.1 z.1.2.1 z.1.2.2 z.2
 
-/-- 図7の Σ。実行中の宣言はヒープに属する。終了後も割当て順に全セル型を残す。
-`ks` の先頭 `visible` 個は評価中の型変数、残りは `seq` で閉じた局所変数。 -/
+/-- Σ of Figure 7. Active declarations belong to heaps. Retain all cell types in allocation order
+after exit. The first `visible` entries of `ks` are type variables in evaluation; the rest are
+locals closed by `seq`. -/
 inductive RegionDecl (E : Syntax) where
   | live
   | retired {k : Nat} (ks : Fin k → Kind) (visible : Fin (k+1)) (cells : List (Ty E k))
@@ -41,14 +42,14 @@ namespace World
 variable {P : Syntax}
 local notation "S" => (P ⊕ₛ Runtime.ops)
 
-/-- 外側の領域名は、内側で確保済みのセルの型にも現れる。 -/
+/-- Outer region names also occur in the types of cells already allocated inside. -/
 def finish (w : World S) (r : Nat) (ks : Fin n → Kind) (ts : Fin size → Ty S n) : World S :=
   (w.set r (.retired ks (Fin.last n) (List.ofFn ts))).map fun
     | .live => .live
     | .retired kinds d xs => .retired kinds d (xs.map (retire r))
 
-/-- `Λ` の本体で確保したセルの宣言にも、本体と同じ型引数を代入する。
-入れ子の束縛子と `seq` の局所変数は添字を一つ詰める。 -/
+/-- Substitute the same type argument into the body of `Λ` and declarations of cells allocated
+there. Close the one-index gap for nested binders and local variables of `seq`. -/
 def specialize (w : World E) (A : Ty E n) : World E :=
   w.map fun
     | .live => .live
@@ -72,8 +73,8 @@ def issued (w : World E) : Region → Prop
   | .live r => w[r]? = some .live
   | .retired r => ∃ k ks d xs, w[r]? = some (.retired (k := k) ks d xs)
 
-/-- 位置の型は宣言の弱化に限る。`depth` は評価文脈が開いたスコープの深さで、
-未評価のラムダや分岐の下にある束縛子は含まない。 -/
+/-- Location types must be weakenings of declarations. `depth` counts scopes opened by the
+evaluation context, excluding binders under unevaluated lambdas or branches. -/
 def lookup (w : World E) (depth r i : Nat) : Option (Ty E n) := do
   let .retired (k := k) _ d xs ← w[r]? | none
   guard (d.val = k ∧ k ≤ depth)
@@ -81,8 +82,8 @@ def lookup (w : World E) (depth r i : Nat) : Option (Ty E n) := do
   else none
 end World
 
-/-- 未実行の `runST` は項だが、実行中のヒープは項に含めない。
-実行中の位置は `locTy` が、終了した領域の位置は動的宣言が型を指定する。 -/
+/-- An unexecuted `runST` is a term, but terms exclude active heaps. `locTy` specifies types of
+active locations; dynamic declarations specify those in retired regions. -/
 def plain {P : Syntax} (w : World (P ⊕ₛ Runtime.ops)) (depth : Nat) {i}
     (t : Tree (SystemFC.ops ⊕ₛ P ⊕ₛ Runtime.ops).container i) : Prop :=
   match i,t with
@@ -121,7 +122,7 @@ def typing : Rule E → IC (Judgment E)
   | .stateEq _ _ _ Γ g s A t B => [coEq Γ g R (st s A) (st t B)] ─── coEq Γ (stateCo g) N s t
   | .resultEq _ _ _ Γ g s A t B => [coEq Γ g R (st s A) (st t B)] ─── coEq Γ (resultCo g) R A B
   | .ctxRegion size _ _ _ Γ r ts _ =>
-    -- セル型は自領域を参照できる。型の形成にセルの宣言自体は必要ない。
+    -- Cell types may refer to their own region. Type formation does not require the cell declaration itself.
     IC.inferEach ((IC.positions [valid Γ]).append
       ⟨Fin size, fun i => kind (extendStore Γ r (size := 0) Fin.elim0) (ts i) star⟩)
       (valid (extendStore Γ r ts))

@@ -1,7 +1,8 @@
 import Languages.SystemF.Safety.Store
 
-/-! 定理1 §4.4。評価位置で必要な型注釈を、消去結果が等しい証人から取り出す。
-型引数は消去されるので、全称型の値には任意の具体化について同じ証明を要求する。 -/
+/-! Theorem 1, §4.4. Extract type annotations needed at evaluation positions from witnesses with
+equal erasure. Since type arguments disappear, require the same proof for every instantiation
+of a universally typed value. -/
 namespace Languages.SystemF.WithST
 open ETS ETS.Binding Languages.SystemF.ST ST.Runtime ST.Erased
 open Demand (value size size_app)
@@ -83,7 +84,8 @@ theorem Realizes.tapp {C} (g : Realizes Γ δ f (all C)) (U : Ty WithST.ops n) :
   obtain ⟨t,ht,rfl⟩ := g
   exact ⟨_,annotated_iff.mpr (typingParts.tappTy (annotated_iff.mp ht) U),rfl⟩
 
-/-- 根規則を観測し、読書きでは位置を実行中のヒープと、比較では両方の領域を照合する。 -/
+/-- Observe root rules. Check locations against the active heap for reads and writes and check the
+two regions against each other for comparisons. -/
 def access : ∀ i : Mode, Config i → Config i → Bool → Bool
   | .exec r, (_,h,e), _, ok =>
     match Demand.form e with
@@ -120,8 +122,8 @@ end
 
 local notation "ap" => Untyped.app
 
-/-- 部分適用で止まる関数と、引数がそろって一歩進む関数を区別する。
-`hidden` の内側でも、外側の型と消去結果を固定する。 -/
+/-- Distinguish functions stopping at partial application from functions stepping with all
+arguments supplied. Keep the outer type and erasure fixed even inside `hidden`. -/
 inductive View : ∀ {n m}, Env WithST.ops n m → (Fin m → Expr) → Expr → Ty WithST.ops n → Prop where
   | poly {Γ : Env WithST.ops n m} {δ e C} :
       (∀ U, View Γ δ e (typingParts.inst C U)) → View Γ δ e (all C)

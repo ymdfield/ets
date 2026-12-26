@@ -1,7 +1,7 @@
 import Languages.SystemFC.LocalState.Preservation.Change
 
-/-! 通常評価に属する ST の根。領域を閉じるときは、返却値の位置に対する
-照合と外側の宣言を別々に移す。更新の展開では項変数だけを増やす。 -/
+/-! ST roots in ordinary evaluation. At region exit transport matches for locations in the return
+value separately from outer declarations. Expanding an update adds only term variables. -/
 namespace Languages.SystemFC.WithST
 open ETS ETS.Binding Languages.SystemFC.ST ST.Runtime
 variable {g : WithPrelude source} {n : Nat} {Γ : Env ops n 0 0} {w v : World ops}

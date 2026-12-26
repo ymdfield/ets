@@ -1,8 +1,8 @@
 import ExtensibleTypeSystem.Libraries.Noninterference
 import Languages.SystemFC.LocalState.Erased.Dynamics
 
-/-! 評価位置が未完了なら、全体の一歩はその位置の一歩に限られる。
-この反転を使って、根の観測記録も含めて通常評価の区間を取り出す。 -/
+/-! While an evaluation position is unfinished, every whole step must step there. Use this
+inversion to extract an ordinary evaluation segment including its root observation trace. -/
 namespace Languages.SystemFC.WithST.Erased
 open ETS
 variable {i j : Mode}
@@ -185,7 +185,7 @@ private theorem invert {j : dyn.Mode} (f : Frame i j) {x : Config i} {w z : dyn.
 local notation "inside" => plug (Frame := Frame) (C := Config) fill
 variable {x : Config .eval} {z : Config j} {n : Nat}
 
-/-- 最後の一歩で値に到達してもよい。短い接頭列だけに未完了を要求する。 -/
+/-- The last step may reach a value. Only shorter prefixes must remain unfinished. -/
 theorem noninterference (E : Ctx Frame .eval j)
     (no : ∀ l, l < n → ∀ y c, dyn.Segment record .eval l x a y c → ¬ Ready .eval y) :
     dyn.Segment record j n (inside E x) a z b ↔

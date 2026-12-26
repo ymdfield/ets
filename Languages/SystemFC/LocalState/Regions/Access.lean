@@ -1,6 +1,6 @@
 import Languages.SystemFC.LocalState.Regions.World
 
-/-! ヒープの操作対象と、通常評価の間に中断するヒープ。 -/
+/-! Targets of heap operations and heaps suspended during ordinary evaluation. -/
 namespace Languages.SystemFC.WithST
 open ETS ETS.Binding Languages.SystemFC.ST ST.Runtime
 variable {n u m r : Nat} {Γ : Env ops n u m} {h : Heap ops n u m}
@@ -18,8 +18,8 @@ theorem suspended_heap {g : WithPrelude source} {Δ : Env ops n u m}
   · cases f <;> exact ⟨_,fun _ _ => rfl⟩
   · cases f
 
-/-- 型付き評価で経路を指定した場合は、同じ区間を任意の二つの外枠で再現できる。
-全体の任意の一歩が指定した経路を通ることは仮定しない。 -/
+/-- Given a path in typed evaluation, replay the same segment in any two outer contexts. Do not
+assume every whole step follows the specified path. -/
 theorem replay_under {g : WithPrelude source} {i j : (WithST g).dyn.Mode}
     (E : Ctx (WithST g).dyn.Frame (eval n u m Γ) i)
     (F : Ctx (WithST g).dyn.Frame (eval n u m Γ) j)

@@ -29,7 +29,7 @@ theorem WithPause.progress : Progress WithPause := guarantees.1
 theorem WithPause.preservation : Preservation WithPause := guarantees.2
 theorem WithPause.soundness : Soundness WithPause := soundness_of _ progress preservation
 
-/-- 根の `4 → 0` をフレームの下で `5 → 1` として使う。 -/
+/-- Use the root step `4 → 0` as `5 → 1` under a frame. -/
 theorem resetUnder : WithPause.dyn.Step () 5 1 :=
   .under (i := ()) () (.root (.inr ⟨Reset.extension, .head _, 0, .head _, rfl⟩))
 

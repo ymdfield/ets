@@ -1,8 +1,8 @@
 import Languages.STLC.System
 
 /-!
-`S` は合成された拡張部分。`Has` の前提には基盤と API の両方の導出を許す。
-`Cases` は追加規則ごとの証明義務で、前提の導出と帰納法の仮定を受け取る。
+`S` is the combined extension. Premises of `Has` admit both base and API derivations. `Cases`
+gives proof obligations per added rule, taking premise derivations and induction hypotheses.
 -/
 namespace Languages.STLC
 open ETS

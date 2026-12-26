@@ -1,7 +1,7 @@
 import Languages.SystemFC.LocalState.Progress.Application
 
-/-! 紙面 §7.3。型付け導出の最終規則から評価位置を選ぶ。
-`run` ではヒープ中の領域が発行済みなので、次の番号は内側でも未使用である。 -/
+/-! Paper proof §7.3. Choose an evaluation position from the last typing rule. In `run`, heap
+regions have already been issued, so the next ID is unused even inside. -/
 namespace Languages.SystemFC.WithST
 open ETS ETS.Binding Languages.SystemFC.ST ST.Runtime Kind Role
 variable {g : WithPrelude source} {n p l : Nat} {Γ : Env ops n 0 0} {w : World ops}

@@ -1,14 +1,14 @@
 import ExtensibleTypeSystem.Core.IndexedContainer
 
 /-!
-多種類の変数を持つ構文。`Γ s` は種類 `s` の変数の数で、`Fin (Γ s)` の
-小さい添字から外側の変数を並べる。各子位置の束縛数 `k` は種類ごとに異なり、
-既存の変数は `Fin.castAdd`、新たに束縛された変数は `Fin.natAdd` で参照する。
-型付け判断はこのライブラリに含めない。
+Syntax with multiple sorts of variables. `Γ s` counts variables of sort `s`; smaller indices
+in `Fin (Γ s)` denote outer variables. At each child position the binder count `k` varies by
+sort. Use `Fin.castAdd` for existing variables and `Fin.natAdd` for newly bound ones. This
+library does not include typing judgments.
 -/
 namespace ETS.Binding
 
-/-- 環境 `Γ` の末尾に束縛を一つ追加する。既存の変数の番号は変わらない。 -/
+/-- Append one binding to environment `Γ` without renumbering existing variables. -/
 def snoc {α : Sort u} {n : Nat} (Γ : Fin n → α) (a : α) : Fin (n + 1) → α :=
   Fin.lastCases (motive := fun _ => α) a Γ
 
@@ -24,7 +24,8 @@ theorem ofFn_snoc {α : Type u} {n : Nat} (xs : Fin n → α) (x : α) :
     List.ofFn (snoc xs x) = List.ofFn xs ++ [x] := by
   rw [List.ofFn_succ_last]; simp only [snoc_castSucc,snoc_last]
 
-/-- 引数列の等式から束縛数と各位置の引数の一致を取り出す。 -/
+/-- Extract equality of binder counts and of arguments at each position from equality of argument
+sequences. -/
 theorem ofFn_inj {α : Type u} {n m : Nat} {xs : Fin n → α} {ys : Fin m → α}
     (e : List.ofFn xs = List.ofFn ys) : n = m ∧ HEq xs ys := by
   have h := congrArg List.length e
@@ -35,7 +36,7 @@ theorem ofFn_inj {α : Type u} {n m : Nat} {xs : Fin n → α} {ys : Fin m → �
   have r : i.val < (List.ofFn ys).length := by simp
   exact (List.getElem_ofFn l).symm.trans ((List.getElem_of_eq e l).trans (List.getElem_ofFn r))
 
-/-- 束縛数が一つのとき、複数束縛用の環境拡張を `snoc` で表す。 -/
+/-- Express multiple-binding environment extension by `snoc` for a single binder. -/
 theorem addCases_one {α : Sort u} {n : Nat} (f : Fin n → α) (g : Fin 1 → α) :
     Fin.addCases (motive := fun _ => α) f g = snoc f (g 0) := by
   funext i
@@ -80,7 +81,8 @@ def node (a : C.Shape s) (ts : ∀ p, Term b (C.next a p) (extend Γ (b a p))) :
 def liftRen (ρ : Ren Γ Δ) (k : S → Nat) : Ren (extend Γ k) (extend Δ k) :=
   fun t => Fin.addCases (fun i => Fin.castAdd (k t) (ρ t i)) (Fin.natAdd (Δ t))
 
-/-- 変数での処理と、束縛を越える際の環境の更新を指定する構造再帰。 -/
+/-- Structural recursion parameterized by the variable case and the environment update when
+crossing binders. -/
 private def traverse {E : (S → Nat) → (S → Nat) → Type}
     (act : ∀ {γ δ}, E γ δ → Sub b γ δ)
     (up : ∀ {γ δ}, E γ δ → ∀ k, E (extend γ k) (extend δ k))
@@ -103,7 +105,8 @@ def liftSub (σ : Sub b Γ Δ) (k : S → Nat) : Sub b (extend Γ k) (extend Δ 
 def subst (σ : Sub b Γ Δ) (t : Term b s Γ) : Term b s Δ :=
   traverse b (E := Sub b) (fun σ => σ) (liftSub b) σ t
 
-/-- 変数の子位置は空なので、その子を与える関数の相違を帰納法の利用者に露出させない。 -/
+/-- Variables have no child positions, so induction hides differences between functions supplying
+their children. -/
 theorem induction {P : ∀ {u γ}, Term b u γ → Prop}
     (variableCase : ∀ {u γ} (i : Fin (γ u)), P (var b (Γ := γ) (s := u) i))
     (nodeCase : ∀ {u γ} (a : C.Shape u)

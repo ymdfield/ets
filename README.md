@@ -1,37 +1,37 @@
 # ets
 
-`ets` は、基盤言語に API を加えたときの型安全性、仕様への適合性、純粋性の保存を Lean で研究するプロジェクトです。汎用ライブラリ `ExtensibleTypeSystem`（ETS）と、それを使って定義した言語・API・証明を一つの Lean パッケージに収めています。
+`ets` is a Lean project studying type safety, conformance to specifications and preservation of purity when adding APIs to a base language. One Lean package contains the general-purpose `ExtensibleTypeSystem` (ETS) library and the languages, APIs and proofs built with it.
 
-基盤言語は拡張の受け入れ方を定めます。利用者が API を選んで言語を組み立てると、ETS の定義から、その言語について証明すべき進行性・型保存・健全性の命題が決まります。証明をどう合成するかは基盤言語ごとに異なります。
+The base language defines how it accepts extensions. Once you select APIs and assemble a language, the ETS definitions determine the progress, preservation and soundness propositions to prove for that language. Each base language determines how to compose proofs.
 
-## 使い方
+## Usage
 
-このディレクトリで `lake build` を実行してください。`lake test` は束縛下の代入、基盤と拡張をまたぐ導出、API の合成と三つの保証を検査します。各例は単独のファイルに保存し、`lake env lean ファイル名.lean` で検査できます。
+Run `lake build` in this directory. `lake test` checks substitution under binders, derivations spanning the base and extensions, API composition and the three guarantees. Save each example in a separate file and check it with `lake env lean filename.lean`.
 
-| `import` するモジュール | 用途 |
+| Module to `import` | Purpose |
 |---|---|
-| `ExtensibleTypeSystem.Core` | 帰納的構造、簡約、言語、進行性・型保存・健全性 |
-| `ExtensibleTypeSystem` | コアに加えて、規則の記法、束縛、代入、言語と証明の合成 |
-| `ExtensibleTypeSystem.Commands` | 定義の表示と証明の検査 |
-| `ExtensibleTypeSystem.Libraries.Noninterference` | 評価文脈の内側の区間を、歩数と観測記録を保って取り出す `Dynamics.Segment.context_iff` |
-| `ExtensibleTypeSystem.Libraries.Simulation` | 発行済みの番号を対応付けた二つの評価の間で、収束の保存・反映を示す `Fresh.Simulation.forward`、`Fresh.Simulation.backward` |
-| `Languages` | STLC、System F、System FC、カウンターの定義と証明、各 API の定義 |
-| `Languages.SystemF.Composition` | 名前呼びの System F に `fix`、ST・STRef を加えた言語 |
-| `Languages.SystemF.Safety.Store` | ST の実行前後のストア型と、型消去後の安全性に関する命題 |
-| `Languages.SystemF.Safety.Progress` | 型安全性と参照の隔離（定理1） |
-| `Languages.SystemF.LocalState.Laws` | 非干渉と局所計算の等式（定理2） |
-| `Languages.SystemF.Backtranslation.Adequacy` | 正格更新を除いた定理3・系4 |
-| `Languages.SystemF.Counterexample.Definability` | 正格更新を許した場合の定理3・系4の反例 |
-| `Languages.SystemFC.System` | 拡張のない System FC と保証の前提 |
-| `Languages.SystemFC.Safety` | 拡張のない System FC の型保存、整合性、進行性、健全性の証明 |
-| `Languages.SystemFC.Composition` | ST・STRef、限定継続を加えた言語族 |
-| `Languages.SystemFC.LocalState.Safety` | System FC + ST の型安全性と領域隔離（定理1） |
-| `Languages.SystemFC.LocalState.Equivalence` | System FC + ST の非干渉と局所計算の等式（定理2） |
-| `Languages.SystemFC.Consistency`、`Languages.SystemFC.Erasure` | System FC の整合性、型書換え、型消去 |
+| `ExtensibleTypeSystem.Core` | Inductive structures, reduction, languages, progress, preservation and soundness |
+| `ExtensibleTypeSystem` | The core plus rule notation, binding, substitution and composition of languages and proofs |
+| `ExtensibleTypeSystem.Commands` | Display definitions and check proofs |
+| `ExtensibleTypeSystem.Libraries.Noninterference` | `Dynamics.Segment.context_iff` extracts a segment inside an evaluation context, preserving step count and observation trace |
+| `ExtensibleTypeSystem.Libraries.Simulation` | `Fresh.Simulation.forward` and `Fresh.Simulation.backward` prove preservation and reflection of convergence between evaluations with corresponding issued IDs |
+| `Languages` | Definitions and proofs for STLC, System F, System FC and the counter, plus API definitions |
+| `Languages.SystemF.Composition` | Call-by-name System F extended with `fix`, ST and STRef |
+| `Languages.SystemF.Safety.Store` | Store types before and after ST execution and safety propositions after type erasure |
+| `Languages.SystemF.Safety.Progress` | Type safety and reference isolation (Theorem 1) |
+| `Languages.SystemF.LocalState.Laws` | Noninterference and equations for local computations (Theorem 2) |
+| `Languages.SystemF.Backtranslation.Adequacy` | Theorem 3 and Corollary 4 without strict updates |
+| `Languages.SystemF.Counterexample.Definability` | Counterexamples to Theorem 3 and Corollary 4 with strict updates |
+| `Languages.SystemFC.System` | Unextended System FC and hypotheses for its guarantees |
+| `Languages.SystemFC.Safety` | Proofs of preservation, consistency, progress and soundness for unextended System FC |
+| `Languages.SystemFC.Composition` | Language families extended with ST, STRef and delimited continuations |
+| `Languages.SystemFC.LocalState.Safety` | Type safety and region isolation for System FC + ST (Theorem 1) |
+| `Languages.SystemFC.LocalState.Equivalence` | Noninterference and equations for local computations in System FC + ST (Theorem 2) |
+| `Languages.SystemFC.Consistency`, `Languages.SystemFC.Erasure` | System FC consistency, type rewriting and type erasure |
 
-## 合成した言語の検査
+## Checking a composed language
 
-カウンターの例では、`n : b` は `n ≤ b` を意味します。基盤の一歩は正の整数を一つ減らします。`Reset` は `4 → 0` を、`Pause` は `2 → 2` を追加します。`Pause` は依存先の `Reset` を含みます。カウンターの合成演算 `⊞` は、開始値の列と遷移表が同じ成分を最初の一つだけ残します。
+In the counter example, `n : b` means `n ≤ b`. A base step decrements a positive integer by one. `Reset` adds `4 → 0`, and `Pause` adds `2 → 2`. `Pause` includes its dependency `Reset`. The counter composition operator `⊞` keeps only the first component with a given sequence of starting values and transition table.
 
 ```lean
 import Languages
@@ -50,19 +50,19 @@ example : demo.dyn.Step () 5 1 := resetUnder
 #check_language Languages.SystemF.Base
 ```
 
-`resetUnder` は、フレームが `4 → 0` の両辺に一を加えて `5 → 1` を得る例です。`Pause` による自己遷移が示すように、健全性から停止性は従いません。
+In `resetUnder`, a frame adds one to both sides of `4 → 0` to give `5 → 1`. The self-transition introduced by `Pause` shows why soundness does not imply termination.
 
-`#check_language L` は次の三定理の型を照合し、公理依存を検査します。許可する公理は `propext`、`Classical.choice`、`Quot.sound` です。検査コマンドを読み込まなくても、各命題と定理は通常の Lean 式として参照できます。
+`#check_language L` checks the types of the following three theorems and their axiom dependencies. It permits `propext`, `Classical.choice` and `Quot.sound`. You can refer to all propositions and theorems as ordinary Lean expressions without importing the checking commands.
 
-| 定理 | 命題 | 保証の範囲 |
+| Theorem | Proposition | Guarantee |
 |---|---|---|
-| `L.progress` | `ETS.Progress L` | 開始判断で型の付く構成は、終了形であるか一歩進む |
-| `L.preservation` | `ETS.Preservation L` | 全評価判断で一歩の前後に同じ仕様が成立する |
-| `L.soundness` | `ETS.Soundness L` | 開始判断で型の付く構成から有限回の遷移で到達した構成は、同じ仕様を満たし、終了形であるか一歩進む |
+| `L.progress` | `ETS.Progress L` | A configuration well typed at the initial judgment is final or can take a step. |
+| `L.preservation` | `ETS.Preservation L` | At every evaluation judgment, the same specification holds before and after a step. |
+| `L.soundness` | `ETS.Soundness L` | Every configuration reached in finitely many transitions from a configuration well typed at the initial judgment satisfies the same specification and is final or can take a step. |
 
-`#print_language` で開始判断、構成、保存する仕様、対応する静的判断、規則を確認し、個別の定義は `#print` でたどってください。Lean の検査だけでは、規則が意図した言語と一致するか、既存の項の振る舞いが保存されるかは分かりません。
+Use `#print_language` to inspect the initial judgment, configurations, specification to preserve, corresponding static judgment and rules. Follow individual definitions with `#print`. Lean's checks alone cannot tell you whether the rules describe the intended language or whether existing terms retain their behavior.
 
-`#print_guarantees` は未証明の命題も表示します。例えば、`Increment` は上限 `0` に反する一歩 `0 → 1` を追加します。
+`#print_guarantees` also displays unproved propositions. For example, `Increment` adds a step `0 → 1` that violates the bound `0`.
 
 ```lean
 import Languages
@@ -73,9 +73,9 @@ open Languages.Counter
 example : ¬ ETS.Preservation Overflow := overflow
 ```
 
-## 推論規則を式で書く
+## Writing inference rules as expressions
 
-`open ETS` で記法を有効にします。`[p, q] ─── j` は前提が `p` と `q`、結論が `j` の規則です。`[] ─── j` は前提を持ちません。次の例では STLC の適用規則を二通りに書き、基盤の定義と照合します。
+Enable the notation with `open ETS`. The rule `[p, q] ─── j` has premises `p` and `q` and conclusion `j`. The rule `[] ─── j` has no premises. The following example writes the STLC application rule two ways and checks both against the base definition.
 
 ```lean
 import Languages.STLC.System
@@ -97,7 +97,7 @@ example (Γ : Env E m) (f x : Tm E m) (A B : Ty E) :
     typing (.appTy m Γ f x A B) = appTy Γ f x A B := rfl
 ```
 
-`⋃ᵢ x : A, r x` は `IC.collect (fun x : A => r x)`、`R ⊕ᵢ S` は `IC.sum R S` です。各前提は合成後の体系で導出します。前提の個数が引数に依存するときは、位置の型と各位置の判断を `IC.inferEach` に直接渡せます。
+`⋃ᵢ x : A, r x` denotes `IC.collect (fun x : A => r x)` and `R ⊕ᵢ S` denotes `IC.sum R S`. Derive each premise in the composed system. If the number of premises depends on an argument, pass the position type and the judgment at each position directly to `IC.inferEach`.
 
 ```lean
 import ExtensibleTypeSystem
@@ -114,11 +114,11 @@ example : Derives (successor ⊕ᵢ zero) 1 := by
   exact .apply (.inr ⟨rfl⟩) (fun p => nomatch p)
 ```
 
-## 構文と束縛
+## Syntax and binding
 
-`Binding.Signature` では、`Op` が構成子を、`children` が子の位置と各位置の束縛を指定します。子の列 `⟪⟫`、`⟪x⟫`、`⟪x, y⟫` はそれぞれ `Empty`、`Unit`、`Bool` 上の関数です。二項の場合は `true` が左、`false` が右です。任意個の子には `Fin n` などを使えます。
+In `Binding.Signature`, `Op` specifies constructors and `children` specifies child positions and their binders. The child sequences `⟪⟫`, `⟪x⟫` and `⟪x, y⟫` are functions on `Empty`, `Unit` and `Bool`, respectively. For binary constructors `true` selects the left and `false` the right. Use `Fin n`, for example, for arbitrary arity.
 
-System F の `lam` は型を一つと、項変数を一つ束縛する本体を取ります。`tabs` は型変数を一つ束縛します。番号は外側の変数から順に付け、新しい変数を末尾に加えます。
+In System F, `lam` takes a type and a body binding one term variable. `tabs` binds one type variable. Number variables from the outside in, appending new variables at the end.
 
 ```lean
 import Languages.SystemF.System
@@ -133,11 +133,11 @@ example {n m : Nat} (A : Ty E n) (e : Tm E n (m+1)) :
 #check Binding.Visibility.subst_subst
 ```
 
-`Binding.TwoLevel` は型と項の二層を扱います。カテゴリーごとに参照できる変数種を指定する場合は `Binding.Visibility` を使います。どちらも任意の構文シグネチャに対して、名前変更と代入の恒等則二つと合成則四つを提供します。型付けを保つことは別の証明対象です。
+`Binding.TwoLevel` handles the two levels of types and terms. Use `Binding.Visibility` to specify which variable sorts each category can see. Both provide two identity laws and four composition laws for renaming and substitution over arbitrary syntax signatures. Preservation of typing requires a separate proof.
 
-## 別の API の型を使う拡張
+## Extensions that use types from another API
 
-次の STLC の例では、`atoms` が型定数を、`tokens` が項定数を追加します。`tokenRules` は両者の注入経路を引数に取るので、合成順を変える場合も同じ規則を利用できます。`⊕ₛ` は構文シグネチャの直和、`⊕ₗ` は意味論の成分の合成です。`assemble` は基盤の左側の成分 `host E` と、引数で渡した右側の成分を合成します。
+In this STLC example, `atoms` adds a type constant and `tokens` a term constant. Since `tokenRules` takes both injection paths as arguments, the same rules work in different composition orders. `⊕ₛ` sums syntax signatures and `⊕ₗ` composes semantic components. `assemble` combines the base component `host E` on the left with the component supplied as an argument on the right.
 
 ```lean
 import Languages.STLC.Safety
@@ -178,23 +178,23 @@ example : OK parts.lang () call a :=
 example : parts.lang.dyn.Step () call t := .root (.inl (.beta a (var 0) t))
 ```
 
-この例の二つの `example` が示すのは `call` の型付けと一歩です。STLC と System F の `assemble` では評価判断は一つです。拡張後の言語全体については、`Parts.compose` に次の証明を渡すと進行性と型保存が得られます。
+The two `example` declarations show typing and a step for `call`. In STLC and System F, `assemble` uses a single evaluation judgment. To obtain progress and preservation for the entire extended language, supply `Parts.compose` with these proofs:
 
-1. `Compatible`：追加の型付け規則が名前変更と代入を保ち、基盤の項に対する導出を基盤の規則で反転できること。
-2. `Cases (Ready …)`：追加規則の結論が閉じた項なら、一歩進むか、型の合う消去操作を考慮しても進行性を保つ値であること。
-3. `Guarantees.Roots` と `Guarantees.Frames`：追加した根規則とフレームがそれぞれ型保存の条件を満たすこと。
+1. `Compatible`: Additional typing rules respect renaming and substitution, and derivations for base terms admit inversion by the base rules.
+2. `Cases (Ready …)`: If the conclusion of an added rule types a closed term, it can step or is a value that retains progress even under type-compatible eliminations.
+3. `Guarantees.Roots` and `Guarantees.Frames`: The added root rules and frames each satisfy their respective preservation conditions.
 
-両命題から `ETS.soundness_of` で健全性を導けます。これらの条件はこの証明方法の十分条件です。複数の API を加えた場合は、`IC.Cases.sum` で成分ごとに証明を分け、各成分の前提と帰納法の仮定には合成後の体系を使います。
+Use `ETS.soundness_of` to derive soundness from both results. These conditions suffice for this proof method. With multiple APIs, split the proof by component using `IC.Cases.sum`. Each component uses the composed system for premises and induction hypotheses.
 
-## 評価判断と評価文脈
+## Evaluation judgments and contexts
 
-`Fragment` の `values` には合成後の静的導出が渡されます。`Frame` と `fill` はさらに終了形を、`root` はさらにフレーム全体とその作用を参照できます。各成分を `⊕ₗ` で合成してから、`Fragment.language` に開始判断と型付け判断を渡します。
+The `values` field of `Fragment` receives the composed static derivations. `Frame` and `fill` can additionally refer to final forms, and `root` can also refer to all frames and their actions. After composing components with `⊕ₗ`, pass the initial and typing judgments to `Fragment.language`.
 
-評価判断を追加する場合は、`Fragment.embed` に判断の写像と、写像の前後で構成の型が一致する証明を渡します。根規則から `Segments` で指定できるのは、両端の判断、禁止するフレームの作用、穴を埋めた結果です。途中の判断には別の API が追加した判断も含まれます。禁止条件は同じ判断に戻る一段の作用を外延的な等しさで識別します。複数の評価判断にわたる証明には `Guarantees.compose` を使います。
+To add evaluation judgments, pass `Fragment.embed` a map of judgments and a proof that it preserves configuration types. Through `Segments`, a root rule can specify the endpoint judgments, the action of forbidden frames and the result of filling the hole. Intermediate judgments may include those introduced by other APIs. The exclusion condition identifies single-frame actions returning to the same judgment by extensional equality. Use `Guarantees.compose` for proofs spanning multiple evaluation judgments.
 
 ## System F + fix + ST
 
-`Languages.SystemF.WithFix` は System F に多相不動点を加えた言語です。`WithST` は同じ型付け規則に ST と STRef を加え、型消去後の項を名前呼びで評価します。次の例は `runST` の中で参照を作り、その内容を読み出すプログラムです。`tabs` が状態変数 `s` を束縛し、`lam` が参照を束縛します。
+`Languages.SystemF.WithFix` extends System F with a polymorphic fixed point. `WithST` adds ST and STRef to the same typing rules and evaluates terms by name after type erasure. This example allocates a reference inside `runST` and reads its contents. `tabs` binds the state variable `s` and `lam` binds the reference.
 
 ```lean
 import Languages.SystemF.LocalState.Laws
@@ -241,53 +241,53 @@ def program : Closed WithST.source :=
 #print Languages.SystemF.WithST.ErasureSafety
 ```
 
-`WithST.source` では実行時の領域や番地を直接記述できません。`WithST.Typed` は公開項そのものの型付けを表す命題です。`#check` は命題の成立を証明しません。`WithST.initial` からの最初の一歩で型を消去します。各 `runST` は空の局所ストアで実行を開始し、終了時にストアを破棄します。
+`WithST.source` cannot express runtime regions or addresses directly. `WithST.Typed` states that the public term itself is well typed. `#check` does not prove the proposition. The first step from `WithST.initial` erases types. Each `runST` starts with an empty local store and discards it on exit.
 
-`newSTRef` は初期値を評価せずに参照を作ります。`readSTRef r` と `writeSTRef r x` は、アクションを弱頭正規形まで評価するときに `r` を調べます。セルの読出しと書込みはアクションの実行時に起きます。`writeSTRef` は `x` を評価せずに格納し、`()` を返します。
+`newSTRef` creates a reference without evaluating its initial contents. `readSTRef r` and `writeSTRef r x` inspect `r` when evaluating the action to weak head normal form. The cell is read or written when the action executes. `writeSTRef` stores `x` unevaluated and returns `()`.
 
-`modifySTRef` は更新結果を評価せずに書き込みます。`modifySTRef'` は型消去後の更新結果を弱頭正規形まで評価します。例えば更新結果が `Λa. e` の場合、`WithFix` では型抽象自体が値ですが、`WithST` の正格な更新では `e` の型を消去した項が値になるまで書込みを待ちます。名前呼びの `WithST` では、格納した式を後で読むと再評価が起こり得ます。GHC のように評価結果を共有する場合と、評価回数やメモリ使用量は異なります。
+`modifySTRef` writes the update result without evaluating it. `modifySTRef'` evaluates the erased update result to weak head normal form. For example, if the result is `Λa. e`, the type abstraction itself is a value in `WithFix`, whereas strict update in `WithST` waits until the erasure of `e` reaches a value before writing. Under call by name in `WithST`, reading the stored expression later may evaluate it again. Evaluation counts and memory use differ from systems such as GHC that share results.
 
-`eqSTRef` と `neSTRef` は参照先の同一性を比較します。書込み結果の単位型と比較結果の真偽値型には、それぞれ `caseUnit` と `caseBool` で場合分けができます。`caseBool A e x y` は `e` が真なら `x`、偽なら `y` を選びます。
+`eqSTRef` and `neSTRef` compare reference identity. Use `caseUnit` on unit results of writes and `caseBool` on Boolean comparison results. `caseBool A e x y` selects `x` if `e` is true and `y` if false.
 
-`#check_language` は `WithST` の進行性・型保存・健全性の証明と依存公理を検査します。`WithST.soundnessAt` は開始判断、通常評価、ST 実行の各判断で、有限実行後も元の型が保たれ、終了形か次の一歩に進めることを保証します。ST 実行の結果型だけは局所状態型を参照できます。
+`#check_language` checks the proofs of progress, preservation and soundness for `WithST` and their axiom dependencies. For the initial, ordinary evaluation and ST execution judgments, `WithST.soundnessAt` guarantees that finite executions preserve the original type and end at a final form or a configuration that can step. Only the ST execution result type may refer to the local state type.
 
-`WithST.typeSafety` と `WithST.access_isolated` は[定理1](docs/research/system-f-fix-st.md)の結論を与えます。型の付く閉じた公開項からの有限実行では、各ヒープのセルの型が保たれます。読出しと書込みの対象は、その操作を実行している領域の割当て済みセルに限られます。
+`WithST.typeSafety` and `WithST.access_isolated` give the conclusions of [Theorem 1](docs/research/system-f-fix-st.md). Finite executions from typed closed public terms preserve cell types in each heap. Reads and writes target only cells allocated in the region executing the operation.
 
-定理2の `WithST.noninterference` と `WithST.replay` は、通常評価が値を返すまでの有限列を、中断中のヒープを取り替えても再現できることを示します。`WithST.supply_independent` により、閉じた公開項の収束は最初に使う領域番号に依存しません。
+In Theorem 2, `WithST.noninterference` and `WithST.replay` show that finite sequences up to the return of a value by ordinary evaluation can be replayed even after replacing suspended heaps. By `WithST.supply_independent`, convergence of a closed public term is independent of the first region ID used.
 
-`WithST.Contextual` は、単位型を返すどの型付き公開文脈でも収束の有無が一致することを表します。定理2の二つの等式は、初期値 `u` や書込み値 `v` が発散する場合にも成立します。
+`WithST.Contextual` means agreement on convergence in every typed public context returning unit. Both equations of Theorem 2 hold even if the initial term `u` or the written term `v` diverges.
 
-- `run_pure_equiv`：`Public.runPure A u` は `runST` 内で `pure u` を実行し、`u` と文脈同値です。
-- `run_write_read_equiv`：`Public.runWriteRead A u v` は `u` で参照を作り、`v` を書き込んで読み出します。この項は `v` と文脈同値です。
+- `run_pure_equiv`: `Public.runPure A u` executes `pure u` inside `runST` and is contextually equivalent to `u`.
+- `run_write_read_equiv`: `Public.runWriteRead A u v` creates a reference initialized with `u`, writes `v` and reads it back. The term is contextually equivalent to `v`.
 
-`WithST.NoStrict` は、公開項に正格更新 `modifySTRef'` が出現しないという条件です。未適用の定数や束縛子の下の出現も対象です。この条件は非正格更新 `modifySTRef` と参照比較 `eqSTRef` を許します。
+`WithST.NoStrict` requires that the public term contain no occurrence of strict update `modifySTRef'`, even as an unapplied constant or under a binder. It permits non-strict update `modifySTRef` and reference comparison `eqSTRef`.
 
-- `WithST.NoStrict.contextualPreservation`（定理3）：`WithFix` で文脈同値な二つの閉項は、`NoStrict` を満たすどの型付き公開文脈でも区別できません。
-- `WithST.NoStrict.oldDefinability`（系4）：`WithFix` の型を持つ `WithST` の閉項が `NoStrict` を満たすなら、同じ型の `WithFix` の閉項が存在し、`NoStrict` を満たす全ての型付き公開文脈で両者の収束の有無が一致します。
+- `WithST.NoStrict.contextualPreservation` (Theorem 3): No typed public context satisfying `NoStrict` can distinguish two closed terms contextually equivalent in `WithFix`.
+- `WithST.NoStrict.oldDefinability` (Corollary 4): If a closed `WithST` term has a `WithFix` type and satisfies `NoStrict`, then there is a closed `WithFix` term of the same type such that the two terms agree on convergence in every typed public context satisfying `NoStrict`.
 
-正格更新 `modifySTRef'` を許す `WithST` 全体では、定理3と系4の結論は成立しません。
+The conclusions of Theorem 3 and Corollary 4 fail in full `WithST`, which permits strict update `modifySTRef'`.
 
-- `not_contextualPreservation`（定理3の反証）：`WithFix` では、発散する関数項と、適用すると必ず発散するラムダ式を区別できません。`WithST` の公開文脈 `Strict.probe` は関数自体を評価するため、両者を区別します。
-- `not_oldDefinability`（系4の反証）：`Strict.strictSecond` は旧型 `∀α. α → α → α` を持ち、第1引数を評価してから第2引数を返します。`WithFix` には、この項と `WithST` の全公開文脈で同じ振る舞いを示す項が存在しません。
+- `not_contextualPreservation` (refuting Theorem 3): `WithFix` cannot distinguish a diverging function term from a lambda that always diverges on application. The public `WithST` context `Strict.probe` distinguishes them by evaluating the function itself.
+- `not_oldDefinability` (refuting Corollary 4): `Strict.strictSecond` has the old type `∀α. α → α → α` and evaluates its first argument before returning the second. No `WithFix` term behaves like it in every public `WithST` context.
 
-[Moggi・Sabry（2001）](https://doi.org/10.1017/S0956796801004154) §6.4 に対応する安全性と型消去前後の評価の関係は、ETS の三命題とは別に検査できます。
+You can check the safety conditions and the relationship between evaluations before and after erasure corresponding to [Moggi and Sabry (2001)](https://doi.org/10.1017/S0956796801004154) §6.4 separately from the three ETS propositions.
 
-- `PureSafety` は、型の付く入力の計装評価でエラーが起こらず、どの通常評価も既存領域に番地を追加せずに結果の型を保つことを要求します。
-- `ExecutionSafety` は、項とストアに型が付くとき、計装評価でエラーが起こらず、どの ST 実行も既存セルの型を保つことを要求します。既存領域のうち、番地を追加できるのは実行中の領域だけです。実行後のストアとその領域の宣言は、番地の集合が一致しなければなりません。
-- `PureCompatibility` と `ExecutionCompatibility` は、計装評価が成功すると、型消去後も同じ順序で領域と番地を確保し、対応する結果を返すことを要求します。逆方向では、型消去後の各有限評価に、同じ結果を返す計装評価か計装評価のエラーが対応します。
-- `ErasureSafety` は、型の付く公開項の消去後に、終了形でも次の一歩に進める構成でもない状態に到達しないことを要求します。
+- `PureSafety` requires that instrumented evaluation of typed inputs never produces an error and that every ordinary evaluation preserves the result type without adding addresses to existing regions.
+- `ExecutionSafety` requires that, given a typed term and store, instrumented evaluation never produces an error and every ST execution preserves existing cell types. Of the existing regions, only the active one can gain addresses. After execution, the store and that region's declarations must have identical address sets.
+- `PureCompatibility` and `ExecutionCompatibility` require that whenever instrumented evaluation succeeds, erased evaluation allocates regions and addresses in the same order and returns the corresponding result. Conversely, each finite erased evaluation corresponds to an instrumented evaluation returning the same result or an instrumented error.
+- `ErasureSafety` requires that after erasing a typed public term, no reachable configuration is both nonfinal and unable to step.
 
-`WithST.extensions` は既存の宣言を保ち、計装評価で記録した内容型で新しい位置を宣言します。領域名は全体で、番地は同じ領域内で一意です。型消去後の読出しと書込みは図6に従い、現在のストアの番地だけを調べます。参照比較では領域名と番地の両方を使います。
+`WithST.extensions` preserves existing declarations and declares new locations with the content types recorded by instrumented evaluation. Region names are globally unique; addresses are unique within a region. As in Figure 6, erased reads and writes check only the address in the current store. Reference comparison uses both region name and address.
 
-例えば `runST (newSTRef () >>= λ_. pure ())` の結果には参照が現れません。それでも、終了済みの領域の番地 0 に宣言できる内容型は `()` だけです。多相な計算に型引数を渡すと、結果と割当て記録の両方に同じ型が代入されます。`modifySTRef'` が多相な更新結果を強制しただけの場合、未適用の型変数は局所宣言に残ります。
+For example, the result of `runST (newSTRef () >>= λ_. pure ())` contains no reference. Even so, `()` is the only content type that can be declared at address 0 in the retired region. Applying a polymorphic computation to a type argument substitutes the same type into both the result and the allocation trace. If `modifySTRef'` merely forces a polymorphic update result, unapplied type variables remain in local declarations.
 
-`WithFix` と `WithST` はどちらも ETS の進行性・型保存・健全性の検査を通過します。`WithST.erasureSafety` は `ErasureSafety` の証明です。計装評価に関する残りの四命題は未証明です。型安全性は停止性や GHC の最適化を含めた動作の一致を保証しません。
+Both `WithFix` and `WithST` pass the ETS checks for progress, preservation and soundness. `WithST.erasureSafety` proves `ErasureSafety`. The other four propositions about instrumented evaluation remain unproved. Type safety guarantees neither termination nor agreement with GHC behavior including optimizations.
 
-## 固定パラメータと保証の前提
+## Fixed parameters and hypotheses for guarantees
 
-固定環境を持つ言語は `L : G → ETS.Language` として定義します。環境と API の宣言をどう組み合わせるかは基盤言語が定めます。
+Define a language with a fixed environment as `L : G → ETS.Language`. The base language specifies how to combine the environment with API declarations.
 
-例えば、回答型と操作の型を別々の API が宣言する場合、キーを直和で区別できます。次の表では `answer 3` と `opSig 3` を別々に検索できます。引数の個数 `n` は宣言の内容に含めるため、同じ操作に引数の個数だけが異なる二つの宣言を登録することはできません。`Ty E 0` は型変数を含まない型です。
+For example, when different APIs declare answer types and operation types, use a sum to distinguish their keys. The following table supports separate lookups of `answer 3` and `opSig 3`. Since the arity `n` is part of the declaration payload, two declarations for the same operation cannot differ only in arity. `Ty E 0` is a type without type variables.
 
 ```lean
 import Languages.SystemF.System
@@ -307,7 +307,7 @@ example (g : Table E) : Option (Ty E 0) := g (answer 3)
 example (g : Table E) : Option (Σ n, (Fin n → Ty E 0) × Ty E 0) := g (opSig 3)
 ```
 
-次の例ではカウンターの遷移表を固定し、遷移が値を増やさないことを前提にします。`#check_language L` は `L.PreservationReq` を三定理に、`L.ProgressReq` を進行性と健全性に追加して照合します。
+This example fixes a counter transition table and assumes that transitions never increase the value. When checking theorem types, `#check_language L` adds `L.PreservationReq` to all three theorems and `L.ProgressReq` to progress and soundness.
 
 ```lean
 import Languages.Counter.System
@@ -328,15 +328,15 @@ theorem single.soundness : Guarantees.soundnessGoal single PreservationReq Progr
 #check_language single
 ```
 
-前提付きの定理を使うには、対象の環境で前提が成立することも示す必要があります。前提を満たす環境の存在は、これらの三定理だけからは従いません。
+To use a conditional theorem you must also establish its hypotheses for the environment in question. The three theorems alone do not imply the existence of an environment satisfying their hypotheses.
 
-## System FC の保証と拡張
+## System FC
 
-拡張のない `Languages.SystemFC.Base` では、`Base.preservation` が全評価判断での型保存を保証します。前提は大域環境の整形式性 `WellFormed` です。`Base.progress` と `Base.soundness` は、さらに公理の制約 `GoodAxioms` を要求します。
+For unextended `Languages.SystemFC.Base`, `Base.preservation` guarantees preservation at all evaluation judgments assuming a `WellFormed` global environment. `Base.progress` and `Base.soundness` additionally require the axiom constraints `GoodAxioms`.
 
-`Base.soundness` によれば、空の局所文脈で型の付く項から有限回の簡約で到達した項は、元の型を持ち、値か、値にキャストを施した項か、さらに一歩進める項です。`Base.progressTypes` は、型変数だけを任意個含む局所文脈でも進行性を保証します。[原論文の規則と本研究での解釈](docs/research/system-fc.md)も参照してください。
+By `Base.soundness`, any term reached by finitely many reductions from a term well typed in the empty local context retains the original type and is a value, a cast value or a term that can step. `Base.progressTypes` guarantees progress even in local contexts containing any number of type variables and nothing else. See also [the published rules and their interpretation here](docs/research/system-fc.md).
 
-次の例では、`#check_language` が三定理を検査します。`example` は大域環境が空の場合に二つの前提を証明し、健全性を導きます。
+In the following example `#check_language` checks the three theorems. The `example` proves both hypotheses for the empty global environment and derives soundness.
 
 ```lean
 import Languages.SystemFC.Safety
@@ -354,17 +354,19 @@ example : ETS.Soundness (Base .empty) := by
   · simp [Base.ProgressReq, GoodAxioms, Parameter.empty]
 ```
 
-`Languages.SystemFC` では、`Base` に ST と STRef を加えた構成が `WithST` です。一般再帰は `Base` の再帰的なデータ型と `case` で表せます。`WithST.source` で書いたプログラムには、`WithST.Typed` で型付けの命題を、`WithST.initial` で評価の開始構成を指定します。System FC は型引数とキャストを残して評価します。
+## System FC + ST
 
-`WithST.initial` は空の動的宣言と実行対象の項の組を返します。`runST` が終了すると、その領域のセル型は宣言に残りますが、セルの内容は読み書きできません。
+`Languages.SystemFC.WithST` extends `Base` with `ST` and `STRef`. Recursive data types and `case` in `Base` can express general recursion. Unlike the System F model above, System FC retains type arguments and casts during evaluation.
 
-`ST.readSTRef r` と `ST.writeSTRef r x` は、GHC 9.8.4 の `GHC.STRef` のソース定義に従い、アクションが弱頭正規形になるまでに `r` を評価します。配布版のように照合を実行時まで遅らせるには、`pure r >>= readSTRef`、`pure r >>= λp. writeSTRef p x` と書きます。`modifySTRef'` でアクション自体を強制すると、この違いを観測できます。
+Each `runST` starts a fresh region with an empty heap. The example below allocates a reference initialized to `()`, reads it back and returns `()`. The type abstraction `tabs .star` binds the state type variable `s`, and `lam` binds the reference.
 
-`WithST` と `Full` には、FC のデータ型 `Unit` と `Bool` を宣言した大域環境を渡します。`.standard` はこの二つだけを宣言した環境です。独自の宣言を加える場合は、`Parameter.standard` の型名と構成子を保った環境を `WithPrelude` に渡します。`caseUnit` と `caseBool` は FC の `case` で分岐します。
+### Writing a local computation
 
-`ST.newSTRef A s x` の型引数は GHC の `newSTRef @a @s` と同じく、内容型、状態型の順です。`ST.readSTRef s A r` と `ST.writeSTRef s A r x` は状態型、内容型の順です。
+Use `WithST.source` for public terms, `WithST.Typed` to state that a term has a given type and `WithST.initial` to specify the initial evaluation configuration. `WithST.initial` pairs empty dynamic declarations with the term to evaluate. When `runST` finishes, the region's cell types remain in the declarations, but cell contents can no longer be read or written.
 
-`Full` は `WithST` に Prompt と Control を加えます。次の例ではタグ `3` だけに回答型として単位型を登録します。
+Pass `WithST` a global environment declaring the FC data types `Unit` and `Bool`. `.standard` declares only these two types. To add your own declarations, pass `WithPrelude` an environment retaining the type names and constructors of `Parameter.standard`. `caseUnit` and `caseBool` branch using FC's `case`.
+
+Like GHC's `newSTRef @a @s`, `ST.newSTRef A s x` takes the content type before the state type. `ST.readSTRef s A r` and `ST.writeSTRef s A r x` take the state type before the content type.
 
 ```lean
 import Languages.SystemFC.LocalState.Equivalence
@@ -381,12 +383,49 @@ def localRead : Tm WithST.source 0 0 0 :=
 #check WithST.Typed .standard localRead unitTy
 #check WithST.initial localRead
 #print_guarantees WithST
+#check WithST.preservationAtStart
+#check WithST.soundness
 #check WithST.theorem1
 #check WithST.Erased.noninterference
+#check WithST.Erased.replay
 #check WithST.typed_replay
+#check WithST.replay_under
 #check WithST.supply_independent
 #check WithST.run_pure_equiv
 #check WithST.run_write_read_equiv
+```
+
+`#check WithST.Typed .standard localRead unitTy` checks that the typing expression is a proposition. It does not prove that `localRead` has type `unitTy`.
+
+Following the `GHC.STRef` source definitions in GHC 9.8.4, `ST.readSTRef s A r` and `ST.writeSTRef s A r x` evaluate `r` by the time the action reaches weak head normal form. To defer matching until execution as in the distributed build, write `pure r >>= readSTRef` and `pure r >>= λp. writeSTRef p x`. Forcing the action itself with `modifySTRef'` makes the difference observable.
+
+### Type safety and region isolation (Theorem 1)
+
+`WithST.soundness` applies to every global environment satisfying `WithST.PreservationReq` (well-formedness) and `WithST.ProgressReq` (the `GoodAxioms` constraints). Its proof combines progress with `WithST.preservationAtStart`, which proves preservation at the initial mode. The “No proof” message from `#print_guarantees WithST` concerns the stronger `ETS.Preservation` proposition covering **all** modes.
+
+Under the same assumptions, `WithST.theorem1` guarantees that every finite execution from a typed initial configuration preserves the result type and well-formedness of each heap and ends in a final form or a configuration that can step. Reads and writes target only cells allocated in the current region. Compared references belong to the same region. Retired region IDs never reenter execution.
+
+### Noninterference and contextual equations (Theorem 2)
+
+`WithST.Erased.noninterference` and `WithST.Erased.replay` show that until erased ordinary evaluation reaches a value, replacing suspended heaps still permits replay of a segment of the same length and trace. If both initial configurations are well typed, `WithST.typed_replay` gives corresponding typed executions. Their step counts may differ because erasure omits some steps. `WithST.replay_under` preserves step count and trace for typed segments that advance inside a specified hole.
+
+By `WithST.supply_independent`, convergence of a typed closed public term is independent of the number of region IDs reserved initially. Under the same environment assumptions as Theorem 1, `WithST.run_pure_equiv` and `WithST.run_write_read_equiv` prove the following equations for closed public terms `u` and `v` of the same type. Here `≈` denotes `WithST.Contextual`: agreement on convergence in every typed public context returning unit. Contexts may contain `modifySTRef'`, and neither `u` nor `v` is assumed to converge.
+
+```text
+runST (pure u) ≈ u
+runST (do r ← newSTRef u; writeSTRef r v; readSTRef r) ≈ v
+```
+
+These equations describe two specific local computations. They do not establish that adding `ST` preserves every contextual equivalence of `Base`.
+
+## System FC + ST with delimited continuations
+
+`Languages.SystemFC.Full` extends `WithST` with Prompt and Control. Supply a global environment declaring `Unit` and `Bool` as for `WithST`, together with a table of answer types. This example registers unit as the answer type for tag `3` alone.
+
+```lean
+import Languages.SystemFC.Composition
+import ExtensibleTypeSystem.Commands
+open Languages.SystemFC
 
 def input : Full.Input :=
   (.standard, fun key => if key.index = 3 then some unitTy else none)
@@ -399,23 +438,10 @@ def program : Tm Full.source 0 0 0 := Prompt.delim .regular 3 unitTy unitVal
 #print Full.ProgressReq
 ```
 
-`#check WithST.Typed .standard localRead unitTy` は、型付けを表す式が命題であることを確認します。`WithST.soundness` は `PreservationReq` と `ProgressReq` を満たす任意の大域環境を対象とします。`#print_guarantees WithST` が「証明なし」と表示するのは全モードの型保存です。健全性の証明には開始モードの型保存 `WithST.preservationAtStart` を使います。
+For `Full`, `#print_guarantees` reports “No proof” for progress, preservation and soundness. Capture of continuations across local stores or type abstractions remains under investigation.
 
-定理1の `WithST.theorem1` は、型付き開始構成からの任意の有限実行で、結果型と各ヒープの整形式性が保たれ、終了形に達するか次の一歩に進めることを保証します。読書きの対象は現在の領域に割当て済みのセルに限られ、比較する二つの参照の領域は一致します。終了した領域の番号が再び実行に使われることはありません。
+## Research notes
 
-定理2の `WithST.Erased.noninterference` と `WithST.Erased.replay` は、消去後の通常評価が値に達するまで、中断中のヒープを替えても同じ長さと記録の区間を再現できることを示します。両方の開始構成に型が付けば、`WithST.typed_replay` により、対応する型付き実行が得られます。消去で省かれる歩があるため、復元した二つの実行の歩数は一致するとは限りません。`WithST.replay_under` は、型付き評価で指定した穴の内側を進む区間について歩数と記録を保ちます。
-
-`WithST.supply_independent` により、型付き公開閉項の収束は初めに予約した領域番号の個数に依存しません。`WithST.run_pure_equiv` と `WithST.run_write_read_equiv` は、同じ型の公開閉項 `u`、`v` について、次の二式を証明します。`≈` は、単位型を返す任意の型付き公開文脈で収束の有無が一致することを表します。文脈は `modifySTRef'` を含んでもよく、`u`、`v` の収束は前提に含みません。
-
-```text
-runST (pure u) ≈ u
-runST (do r ← newSTRef u; writeSTRef r v; readSTRef r) ≈ v
-```
-
-`Full` については、`#print_guarantees` が進行性・型保存・健全性を「証明なし」と表示します。局所ストアをまたぐ継続の捕捉や型抽象を越える捕捉の扱いは研究対象です。
-
-## 研究資料
-
-- [ETS の全体設計](docs/research/ets-design.md)
-- [System F、一般再帰と局所状態](docs/research/system-f-fix-st.md)
+- [Overall ETS design](docs/research/ets-design.md)
+- [System F, general recursion and local state](docs/research/system-f-fix-st.md)
 - [System FC](docs/research/system-fc.md)

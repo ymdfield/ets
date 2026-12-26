@@ -1,8 +1,8 @@
 import Languages.SystemF.Safety.Base
 import Languages.SystemF.API.Fix
 
-/-! `fix` と `fix @A` はともに値であり、後者に項を適用すると一歩進む。
-`Parts.compose` にはこの二段階の適用と、不動点の展開に対する型保存を渡す。 -/
+/-! Both `fix` and `fix @A` are values. Applying the latter to a term takes one step. Supply
+`Parts.compose` with this two-stage application and preservation for fixed-point unfolding. -/
 namespace Languages.SystemF.WithFix
 open ETS ETS.Binding
 

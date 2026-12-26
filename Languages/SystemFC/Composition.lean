@@ -1,8 +1,9 @@
 import Languages.SystemFC.API.ST.Dynamics
 import Languages.SystemFC.API.Control
 
-/-! 公開構成。構文の経路は合成時に指定し、基盤と各 API が同じ木を参照する。
-`ST.exec` は評価判断を追加する。限定継続が見る区間には `exec` への出入りも含む。 -/
+/-! Public configurations. Specify syntax paths at composition so the base and every API refer to
+the same tree. `ST.exec` adds an evaluation judgment. Segments visible to delimited
+continuations include transitions into and out of `exec`. -/
 namespace Languages.SystemFC
 open ETS ETS.Binding
 
@@ -10,7 +11,8 @@ section
 variable {P : Syntax}
 local notation "E" => (P ⊕ₛ ST.Runtime.ops)
 
-/-- 大域宣言は公開構文で受け取り、項と同じ注入で内部構文に移す。 -/
+/-- Receive global declarations in public syntax and move them into internal syntax by the same
+injection as terms. -/
 def Parameter.extendRight (g : Parameter P) (R : Syntax) : Parameter (P ⊕ₛ R) :=
   let liftEq : ∀ {n}, Eqn P n → Eqn (P ⊕ₛ R) n := fun q =>
     ⟨q.k,q.r,Signature.extendRight R q.lhs,Signature.extendRight R q.rhs⟩
@@ -22,8 +24,9 @@ def Parameter.extendRight (g : Parameter P) (R : Syntax) : Parameter (P ⊕ₛ R
       ⟨p,b,k,m,d.parent,d.params,d.locals,fun i => liftEq (d.eqs i),
         fun i => Signature.extendRight R (d.fields i)⟩ }
 
-/-- 左側は FC の判断、右側は動的宣言と評価スタックを含む構成の型付け。
-`Stack` は静的な構成規則の前提であり、動的な一歩には条件を加えない。 -/
+/-- The left side gives FC judgments; the right types configurations including dynamic
+declarations and the evaluation stack. `Stack` is a static configuration rule premise and adds
+no condition to dynamic steps. -/
 abbrev ST.MachineJudgment (S : Syntax) :=
   Judgment S ⊕ (Σ i : ST.Mode S, ST.World S × ST.Config S i × ST.Spec S i)
 
@@ -60,7 +63,7 @@ instance : Signature.Path ST.ops WithST.ops := .left .here
 def WithST (g : WithPrelude WithST.source) := ST.assemble g.val .empty .empty
 
 namespace WithST
-/-- 公開項には位置、領域、実行中のストア、内部の `seq` を書けない。 -/
+/-- Public terms cannot mention locations, regions, active stores or internal `seq`. -/
 def initial (x : Tm source 0 0 0) : ST.World ops × Tm ops 0 0 0 :=
   ([], Signature.extendRight ST.Runtime.ops x)
 
@@ -85,7 +88,7 @@ instance : Signature.Path Prompt.ops Full.ops := .left (.left (.right (.left .he
 instance : Signature.Path Control.ops Full.ops := .left (.left (.right (.right .here)))
 instance : Signature.Path Control.Runtime.ops Full.ops := .left (.right .here)
 
-/-- 大域宣言を追加する API は Prompt だけである。Control も同じ回答型を参照する。 -/
+/-- Only Prompt adds global declarations. Control refers to the same answer types. -/
 abbrev Full.Input := WithPrelude Full.source × Prompt.Answers Full.source
 
 private def Full.inject {i} (x : Tree (SystemFC.ops ⊕ₛ Full.source).container i) :

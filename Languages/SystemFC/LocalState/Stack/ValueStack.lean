@@ -1,8 +1,8 @@
 import Languages.SystemFC.LocalState.Stack.ExecStack
 
-/-! 通常評価の値で位置の照合に使う深さを決めるのは、先頭の型抽象列である。
-構成子の各引数には評価が入らない。`seq` は列を閉じ、型適用は列の下まで
-型引数を運ぶ。 -/
+/-! The leading sequence of type abstractions determines location matching depth in ordinary
+evaluation values. Evaluation skips constructor arguments. `seq` closes the sequence; type
+application carries its argument beneath it. -/
 namespace Languages.SystemFC.WithST
 open ETS ETS.Binding Languages.SystemFC.ST ST.Runtime
 variable {g : WithPrelude source} {n a c d : Nat} {Γ : Env ops n 0 0}

@@ -1,7 +1,8 @@
 import Languages.SystemF.LocalState.Operations
 
-/-! §6.2 の型の逆翻訳。`Ref` は読出しと書込みのほかに、`eqSTRef` が
-比較する番地を Church 数で保持する。`runST` の領域変数は継続の結果型になる。 -/
+/-! Type back-translation from §6.2. Besides read and write operations, `Ref` holds the address
+compared by `eqSTRef` as a Church numeral. The region variable of `runST` becomes the
+continuation result type. -/
 namespace Languages.SystemF.WithST.NoStrict
 open ETS ETS.Binding
 local notation "ι" => Signature.extendRight ST.ops

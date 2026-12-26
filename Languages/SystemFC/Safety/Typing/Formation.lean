@@ -1,6 +1,7 @@
 import Languages.SystemFC.Safety.Typing.Inversion
 
-/-! 代入と型保存に使う FC の導入規則。射影には合成後の定数の条件を要求する。 -/
+/-! FC introduction rules for substitution and preservation. Projections require conditions on
+constants after composition. -/
 namespace Languages.SystemFC.Base
 open ETS ETS.Binding Kind Role
 variable {E : Syntax} [Decl E E] {rules : IC (Judgment E)} {g : Parameter E} [CoreRules rules g]

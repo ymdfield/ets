@@ -1,7 +1,8 @@
 import Languages.SystemFC.LocalState.Store.Beta
 
-/-! 公開操作の導入と通常評価での書込み・更新。`setST` が返す参照を
-継続で捨てる。正格更新では同じ型の導出を `seq` の第1引数にも使う。 -/
+/-! Introduction of public operations and ordinary evaluation of writes and updates. Discard the
+reference returned by `setST` in the continuation. For strict update reuse the typing
+derivation for the first argument of `seq` too. -/
 namespace Languages.SystemFC.WithST
 open ETS ETS.Binding Languages.SystemFC.ST ST.Runtime Kind Role
 open Base (kindVar appHas tappHas substApp substConstant substAll validTm varHas)

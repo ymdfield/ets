@@ -1,8 +1,8 @@
 import Languages.SystemFC.LocalState.Preservation.AtStart
 import Languages.SystemFC.LocalState.Regions.Isolation
 
-/-! 紙面 §7.1。型引数を受け取る値と項引数を受け取る値を区別する。
-`runST` の第2の全称量化は項引数の内部にある。 -/
+/-! Paper proof §7.1. Distinguish values accepting type arguments from those accepting term
+arguments. The second universal quantifier of `runST` is inside its term argument. -/
 namespace Languages.SystemFC.WithST
 open ETS ETS.Binding Languages.SystemFC.ST ST.Runtime Kind
 open Base (conDecl conView joinSplit substAll substApp substConstant binInj)

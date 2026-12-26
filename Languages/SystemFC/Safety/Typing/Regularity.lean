@@ -1,7 +1,7 @@
 import Languages.SystemFC.Safety.Typing.Kinding
 
-/-! 補題24–26。等式の両辺の kind は一致する。特に Co_Nth では
-同じ型定数の同じ位置に現れた引数の kind を比較する。 -/
+/-! Lemmas 24–26. Both sides of an equality have the same kind. In particular, Co_Nth compares
+argument kinds at the same position of the same type constant. -/
 namespace Languages.SystemFC.Base
 open ETS ETS.Binding Judgment Kind Role
 
@@ -164,12 +164,12 @@ end
 variable {g : Parameter baseSyntax} {n u m : Nat} {Γ : Env baseSyntax n u m}
   {A B : Ty baseSyntax n} {r : Role}
 
-/-- 補題25。等式の両辺は同じ kind を持つ。 -/
+/-- Lemma 25. Both sides of an equality have the same kind. -/
 theorem coRegular (wf : PreservationReq g) {γ} (h : Holds g (.coEq Γ γ r A B)) :
     ∃ k, Holds g (.kind Γ A k) ∧ Holds g (.kind Γ B k) := by
   exact (IC.Cases.sum (RegularCoCases (D := (Base g).staticRules) wf) .empty).derive h
 
-/-- 補題24。等式の型には、両辺に共通の kind を指定する。 -/
+/-- Lemma 24. Specify the common kind of both sides in an equality type. -/
 theorem coPropKind (wf : PreservationReq g) {γ} (h : Holds g (.coEq Γ γ r A B)) :
     ∃ k, Holds g (.kind Γ (propTy k r A B) star) := by
   obtain ⟨k,a,b⟩ := coRegular wf h

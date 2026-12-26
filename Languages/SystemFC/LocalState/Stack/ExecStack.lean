@@ -1,8 +1,8 @@
 import Languages.SystemFC.LocalState.Stack.MatchStack
 import Languages.SystemFC.LocalState.Regions.Focus
 
-/-! `exec` の経路と通常評価の経路の対応。通常評価に移る位置ではヒープが
-停止している。実行フレーム内のキャストと `bind` は内側のヒープを共有する。 -/
+/-! Correspondence between `exec` paths and ordinary evaluation paths. The heap is suspended where
+ordinary evaluation takes over. Casts and `bind` in execution frames share the inner heap. -/
 namespace Languages.SystemFC.WithST
 open ETS ETS.Binding Languages.SystemFC.ST ST.Runtime
 open Base (unScope)

@@ -1,7 +1,7 @@
 import Languages.SystemFC.Environment
 
-/-! 図5・7、付録 A.2。`Rule` が規則の引数と副条件を定める。
-`typing` の前提は拡張を含む体系の `Derives` で読む。 -/
+/-! Figures 5 and 7, Appendix A.2. `Rule` specifies rule arguments and side conditions. Interpret
+premises of `typing` in `Derives` for the extended system. -/
 namespace Languages.SystemFC
 open ETS ETS.Binding Kind Role
 

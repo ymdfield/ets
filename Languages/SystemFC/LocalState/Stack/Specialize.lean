@@ -1,7 +1,7 @@
 import Languages.SystemFC.LocalState.Stack.PlainSubst
 
-/-! 紙面 §5 補題5③。深さ n で与えた型引数を、さらに開いた型抽象と
-封印済みの変数の下まで運ぶ。第 n 変数を除く操作は弱化と可換である。 -/
+/-! Paper proof §5, Lemma 5(iii). Carry a type argument supplied at depth n under further opened
+type abstractions and sealed variables. Removing variable n commutes with weakening. -/
 namespace Languages.SystemFC.WithST
 open ETS ETS.Binding Languages.SystemFC.ST ST.Runtime
 variable {n k j d r : Nat} {w : World ops} {A : Ty ops n}

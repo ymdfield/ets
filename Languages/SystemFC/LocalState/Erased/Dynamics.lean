@@ -1,7 +1,7 @@
 import Languages.SystemFC.LocalState.Erased.Erasure
 
-/-! 消去後の判断。通常評価は次の領域番号を共有するが、実行中のヒープを
-引数に取らない。実行判断は一つの領域についてのみセルを操作する。 -/
+/-! Erased judgments. Ordinary evaluation shares the next region ID but takes no active heap
+argument. Execution manipulates cells of just one region. -/
 namespace Languages.SystemFC.WithST.Erased
 open ETS ETS.Binding Term
 
@@ -25,7 +25,7 @@ def update (h : Heap) (i : Fin h.1) (x : Expr) : Heap :=
 def con (k : Symbol .constructor) (c : Nat) (xs : Fin d → Expr) : Expr :=
   (List.ofFn xs).foldl Term.app (Nat.repeat Term.force c (.data k))
 
-/-- 構成子列では全ての証拠引数が項引数に先行する。 -/
+/-- In constructor argument sequences all evidence arguments precede all term arguments. -/
 inductive Head : Expr → Prop where
   | data : Head (.data k)
   | force : Head x → Head (.force x)

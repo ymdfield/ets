@@ -1,7 +1,7 @@
 import Languages.SystemFC.LocalState.Progress.Eval
 
-/-! 紙面 §7.4。実行判断での帰納法の結論は、一歩または指定した状態型の
-裸の `pure` である。後者は外側の `bind` やキャストが消費できる。 -/
+/-! Paper proof §7.4. The induction conclusion for execution is a step or a bare `pure` at the
+specified state type. An outer `bind` or cast can consume the latter. -/
 namespace Languages.SystemFC.WithST
 open ETS ETS.Binding Languages.SystemFC.ST ST.Runtime Role
 variable {g : WithPrelude source} {n l r : Nat} {Γ : Env ops n 0 0} {w : World ops}
@@ -9,7 +9,7 @@ variable {g : WithPrelude source} {n l r : Nat} {Γ : Env ops n 0 0} {w : World 
   (wf : PreservationReq g) (good : ProgressReq g)
 include wf good
 
-/-- 参照先が決まれば、読出しと任意の項の書込みのどちらも一歩進む。 -/
+/-- Once the target is known, both reading and writing an arbitrary term can take a step. -/
 private theorem addressProgress (heap : HeapTyped g Γ r h)
     (ty : Holds g (.has (extendStore Γ r h.2.1) x (stref s A)))
     (state : Holds g (.coEq (extendStore Γ r h.2.1) q N (region (.live r)) s))

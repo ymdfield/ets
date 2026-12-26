@@ -1,7 +1,8 @@
 import Languages.SystemFC.LocalState.Lifetime.RetireEvidence
 
-/-! 紙面 §6.3 `exit`。返却項内の位置は、終了後も型注記を保持する。
-同じ領域の位置には `retiredLocTy`、他領域の位置には残る宣言を用いる。 -/
+/-! Paper proof §6.3, `exit`. Locations in the returned term retain type annotations after exit.
+Use `retiredLocTy` for locations of that region and the remaining declarations for other
+regions. -/
 namespace Languages.SystemFC.WithST
 open ETS ETS.Binding Languages.SystemFC.ST ST.Runtime Kind
 open Base (CoreRules appHas tabsHas tappHas cappHas castHas varHas)

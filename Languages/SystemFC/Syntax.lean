@@ -1,9 +1,9 @@
 import ExtensibleTypeSystem
 
 /-!
-JFP 2016 図4・付録 A.1。変数は外側から番号を付け、束縛は末尾に追加する。
-`ops ⊕ₛ E` の木が構文全体で、変数と各子でのスコープの変化は `Visibility` が扱う。
-型付けはこの木とは独立した判断である。
+JFP 2016 Figure 4 and Appendix A.1. Number variables from the outside in and append binders at
+the end. Trees over `ops ⊕ₛ E` give the entire syntax. `Visibility` handles variables and
+scope changes at each child. Typing is a judgment independent of this tree.
 -/
 namespace Languages.SystemFC
 open ETS ETS.Binding
@@ -17,14 +17,14 @@ inductive Role where | N | R | P
 open Role
 def Role.Subrole (s r : Role) : Prop := s = N ∨ r = P ∨ s = r
 
-/-- 型族と公理は記号ごとに引数の個数が固定される。番号は各種類の中で付ける。 -/
+/-- Type families and axioms have fixed arity per symbol. Number symbols within each sort. -/
 inductive Space where
   | dataType | newtype | constructor | family (arity : Nat) | axiomName (arity : Nat) | extension
 structure Symbol (s : Space) where
   index : Nat
   deriving DecidableEq
 
-/-- 枝の一意性は構文で、網羅性は大域宣言を参照する型付けで要求する。 -/
+/-- Syntax requires unique branches; typing against global declarations requires exhaustiveness. -/
 abbrev Alternatives (z : Nat) := {ks : Fin z → Symbol .constructor // Function.Injective ks}
 
 inductive Cat where | head | ty | co | tm | globalDecl | localDecl | subject
@@ -126,7 +126,7 @@ abbrev Subject (E : Syntax) (n u m : Nat) := (ops ⊕ₛ E).Term subject (scope 
 
 variable {E : Syntax} {n u m p z : Nat}
 
-/-- 同じ可視変数数を持つスコープの間で添字だけを移す。 -/
+/-- Transport only indices between scopes with the same visible variable counts. -/
 def inScope {s : Cat} {γ δ : V.Scope s} (x : (ops ⊕ₛ E).Term s γ)
     (same : γ = δ := by first | rfl | funext v h; cases v <;> first | rfl | contradiction) :
     (ops ⊕ₛ E).Term s δ := same ▸ x

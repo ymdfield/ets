@@ -1,8 +1,8 @@
 import Languages.SystemF.Observation.Unit
 import Languages.SystemF.Observation.NoStrict
 
-/-! 観測文脈 `C` を `λx. caseUnit (C[x]) (Λα. λy:α. y)` として閉じると、
-公開型は旧型 `A → U` になる。この型での系4の証人を旧観測文脈に使う。 -/
+/-! Closing observation context `C` as `λx. caseUnit (C[x]) (Λα. λy:α. y)` gives it the old
+type `A → U` as its public type. Use the Corollary 4 witness at this type in an old observation context. -/
 namespace Languages.SystemF.WithST.NoStrict
 open ETS ETS.Binding ST.Erased
 local notation "ι" => Signature.extendRight ST.ops
@@ -163,7 +163,8 @@ private theorem compare {A C q}
   rw [test_eq,test_eq] at a
   exact (abstract_iff c h).symm.trans a
 
-/-- 系4のうち `A → U` での旧項の存在だけで、任意の旧型 `A` に対する定理3が従う。 -/
+/-- Existence of old terms at `A → U` alone in Corollary 4 implies Theorem 3 for every old type
+`A`. -/
 theorem preservation_of_definability (definable : OldDefinability) : ContextualPreservation := by
   intro A e f he hf h C c ok
   obtain ⟨q,t,eq⟩ := definable _ _ (abstract_typed c) (abstract_ok ok A)

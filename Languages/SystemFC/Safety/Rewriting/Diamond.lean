@@ -1,8 +1,8 @@
 import Languages.SystemFC.Safety.Rewriting.Patterns
 import ExtensibleTypeSystem.Libraries.Diamond
 
-/-! 補題38・43。型族では左線形なパターン、newtype では宣言の role 列を
-使って、公理による書換えと引数の並列書換えを合流させる。 -/
+/-! Lemmas 38 and 43. Join axiom rewriting and parallel argument rewriting using left-linear
+patterns for type families and declared role sequences for newtypes. -/
 namespace Languages.SystemFC
 open ETS ETS.Binding Base Role
 
@@ -77,8 +77,8 @@ theorem roleRedCases {D : IC (Judgment E)} :
   case roleFam => rw [substFamily,substFamily]; exact .tyFam fun i => ih i steps
   case rolePhantom => exact .phantom
 
-/-- 合流性に必要な拡張の条件。型の新しい節点は原子であり、newtype の
-右辺は宣言された role に従う並行代入を保つ。 -/
+/-- Extension conditions for confluence. New type nodes are atoms, and newtype right-hand sides
+preserve parallel substitution at the declared roles. -/
 def RewriteReady (g : Parameter E) :=
   (∀ a : E.Op .ty, (E.children a).1 → False) ∧
   ∀ i k rs, g.nt i = some (k,rs) →
@@ -97,7 +97,7 @@ theorem rewriteReady {D : IC (Judgment E)} (wf : WellFormed g (Derives D))
 namespace Base
 variable (wf : RewriteReady g) (good : GoodAxioms g)
 
-/-- Red_App の最後の引数は、名目的な書換えから宣言された role へ弱める。 -/
+/-- For the last argument of Red_App weaken nominal rewriting to the declared role. -/
 theorem appSpine {h : TyConst E} {rs : Fin p → Role}
     {xs : Fin p → Ty E n} {x y : Ty E n}
     (good : GoodAxioms g) (roles : rolesAt g h rs)
@@ -288,8 +288,8 @@ private theorem conDiamond {h : TyConst E} {xs ys : Fin p → Ty E n}
   | forallTy => exact (allNeApps e.symm).elim
   | tyFam => exact (familyNeApps e.symm).elim
 
-/-- 補題43。型定数の引数の role は通常の適用の引数とは異なるため、
-帰納法の仮定を型適用の全ての引数に対して取り出す。 -/
+/-- Lemma 43. Since type constant argument roles differ from those of ordinary application,
+extract induction hypotheses for every argument of a type application. -/
 theorem localDiamond (l : TypeRed g a r b) (d : TypeRed g a r c) :
     ∃ w, TypeRed g b r w ∧ TypeRed g c r w := by
   let P {n} (x : Ty E n) := ∀ {r y z}, TypeRed g x r y → TypeRed g x r z →
@@ -344,7 +344,7 @@ theorem localDiamond (l : TypeRed g a r b) (d : TypeRed g a r c) :
 
 end Base
 
-/-- 補題44。型の並列書換えの反射推移閉包は合流する。 -/
+/-- Lemma 44. The reflexive transitive closure of parallel type rewriting is confluent. -/
 theorem TypeRedSteps.confluence (wf : RewriteReady g) (good : GoodAxioms g)
     (ab : TypeRedSteps g a r b) (ac : TypeRedSteps g a r c) : TypeJoin g b r c := by
   obtain ⟨w,bw,cw⟩ := diamond_transGen (r := fun x y => TypeRed g x r y)

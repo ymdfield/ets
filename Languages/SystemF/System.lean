@@ -1,10 +1,11 @@
 import ExtensibleTypeSystem
 
 /-!
-System F（Harper, Practical Foundations for Programming Languages, §16.1 の名前呼び）。
-`Tm E n m` は型変数 `n` 個、項変数 `m` 個のスコープでの項を表す。
-型抽象では環境内の型を弱化し、型適用では末尾の型変数に型引数を代入する。
-評価は閉じた項を対象とし、項適用と型適用の関数位置だけを評価文脈とする。
+System F (call by name as in Harper, Practical Foundations for Programming Languages, §16.1).
+`Tm E n m` denotes terms in scope of `n` type variables and `m` term variables. Type
+abstraction weakens environment types; type application substitutes the type argument for the
+last type variable. Evaluation operates on closed terms with evaluation contexts only in
+function position of term and type applications.
 -/
 namespace Languages.SystemF
 open ETS ETS.Binding
@@ -61,7 +62,7 @@ local notation:40 Γ:41 " ⊢ " e:41 " ∶ " A:41 => Judgment.has Γ e A
 local infixr:70 " ⇒ₜ " => arr
 local infixl:75 " ·ₐ " => app
 
-/-- 規則のパラメータ。導出の再帰は合成後の `Derives` が担う。 -/
+/-- Rule parameters. `Derives` handles recursion over derivations after composition. -/
 inductive Rule (E : Syntax) where
   | varTy (n m : Nat) (Γ : Env E n m) (i : Fin m)
   | lamTy (n m : Nat) (Γ : Env E n m) (A : Ty E n) (e : Tm E n (m+1)) (B : Ty E n)

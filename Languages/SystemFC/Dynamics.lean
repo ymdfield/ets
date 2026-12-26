@@ -1,7 +1,7 @@
 import Languages.SystemFC.Lifting
 
-/-! 付録 A.1・A.3。`val` は値だけ、`eval` は値とそのキャストを終了形とする。
-`top` は空文脈の評価を観測する。合同規則の閉包は ETS が取る。 -/
+/-! Appendices A.1 and A.3. Final forms are values alone for `val`, values and their casts for
+`eval`. `top` observes evaluation in the empty context. ETS closes under congruence rules. -/
 namespace Languages.SystemFC
 open ETS ETS.Binding Kind Role
 

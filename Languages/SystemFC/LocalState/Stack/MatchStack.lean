@@ -1,7 +1,8 @@
 import Languages.SystemFC.LocalState.Stack.EvalStack
 
-/-! 参照照合の経路。通常の関数適用をたどった導出からも、参照引数を
-穴としたスタックを作れる。比較の右引数に移るには左引数の照合が必要になる。 -/
+/-! Reference matching paths. Even a derivation following ordinary function application yields a
+stack with the reference argument as its hole. Moving to the right comparison operand requires
+a match on the left. -/
 namespace Languages.SystemFC.WithST
 open ETS ETS.Binding Languages.SystemFC.ST ST.Runtime
 local notation "S" => (SystemFC.ops ⊕ₛ WithST.ops)

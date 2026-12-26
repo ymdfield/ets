@@ -1,7 +1,7 @@
 import Languages.SystemF.Observation.Context
 
-/-! 公開操作で記述した局所計算。途中のストアは消去後の評価規則の
-`Heap` そのものを使う。書込みは内部の `setST` の結果を `()` に変換する。 -/
+/-! Local computations expressed using public operations. Intermediate stores use exactly the
+`Heap` of the erased evaluation rules. Writes convert the result of internal `setST` to `()`. -/
 namespace Languages.SystemF.WithST
 open ETS ETS.Binding Languages.SystemF.ST
 namespace Public

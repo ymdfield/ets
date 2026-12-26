@@ -1,8 +1,8 @@
 import Languages.SystemF.Backtranslation.Handler
 
-/-! §8.3 の候補の消費。`save` は読出し位置を小さい順に調べる。
-`route` は証明で選んだ経路がその読出しを通ることを表し、旧項には渡さない。
-選んだ経路では次の候補を仮定せずに目的を達成する必要がある。 -/
+/-! Candidate consumption in §8.3. `save` examines reads in ascending position order. `route` says
+that the proof's chosen path passes through this read; it is not passed to the old term. On
+that path the goal must be reached without assuming another candidate. -/
 namespace Languages.SystemF.WithST.NoStrict.Replay
 open ETS ETS.Binding ST.Erased
 local infixl:70 " ◃ " => Untyped.app
@@ -17,7 +17,7 @@ theorem choose_spec {i j x y} (hx : Numeral i x) (hy : Numeral j y) (a b : Expr)
     Head (choose x y a b) (if i = j then a else b) := by
   simpa only [choose,beq_iff_eq] using equalNumber_spec hx hy a b
 
-/-- 番地表と履歴表の両方で、キーの数値が一致する欄だけを変更する。 -/
+/-- In both address and history tables, change only entries whose numeric keys match. -/
 def Table (f : Nat → Nat) (p : Expr) :=
   ∀ {i x}, Numeral i x → Numeral (f i) (p ◃ x)
 
@@ -33,8 +33,8 @@ theorem table_replace {f p i x j y} (h : Table f p) (a : Numeral i x) (b : Numer
   · exact b
   · exact h c
 
-/-- 各候補を試す側は、失敗時に次の候補から再開できる。
-経路が現在の候補を指定している場合、この仮定は使えない。 -/
+/-- Each candidate trial may resume with the next candidate on failure. This assumption is
+unavailable when the path specifies the current candidate. -/
 theorem save_search {J w limit} {history j t : Expr}
     (log : Table J history) (pos : Numeral w j) (target : Numeral limit t)
     (x s next n u fail : Expr) (P : Expr → Prop) (route : Nat → Prop)

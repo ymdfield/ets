@@ -2,8 +2,8 @@ import ExtensibleTypeSystem.Libraries.Projection
 import Languages.SystemFC.LocalState.Projection.Step
 import Languages.SystemFC.LocalState.Observation.PublicTyping
 
-/-! 開始判断の健全性から有限接頭列と収束の対応を導く。
-消去後の有限列には管理歩が含まれないので、復元した列の長さは指定しない。 -/
+/-! Derive correspondence of finite prefixes and convergence from initial-judgment soundness.
+Erased sequences omit administrative steps, so leave the reconstructed length unspecified. -/
 namespace Languages.SystemFC.WithST
 open ETS Languages.SystemFC.WithST.Erased
 
@@ -33,7 +33,7 @@ theorem convergence {A} {x : Closed}
     (h : Typed g x A) : Terminates g x ↔ Converges 0 (compile x) :=
   (projection wf good _).converges_iff h
 
-/-- 紙面 §3.3。予約した番号には深さ0の空の終了済み宣言を与える。 -/
+/-- Paper proof §3.3. Give reserved IDs empty retired declarations at depth 0. -/
 theorem supply_independent {A} {x : Closed} (h : Typed g x A) (n m : Nat) :
     (WithST g).dyn.Converges (WithST g).start (reserved n,(initial x).2) ↔
     (WithST g).dyn.Converges (WithST g).start (reserved m,(initial x).2) := by

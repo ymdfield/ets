@@ -1,8 +1,8 @@
 import Languages.SystemFC.LocalState.Stack.SpecializeScope
 
-/-! 紙面 §5 補題4。評価フレームの穴を `unitVal` で埋め、穴の外にある
-型、証拠、未評価の部分項の `plain` を取り出す。型抽象では、評価位置が
-もともと抽象の外にあった場合に限って文脈を一段延長する。 -/
+/-! Paper proof §5, Lemma 4. Fill the evaluation frame hole with `unitVal` to extract `plain` for
+types, evidence and unevaluated subterms outside it. At a type abstraction extend the context
+by one only if the evaluation position was originally outside the abstraction. -/
 namespace Languages.SystemFC.WithST
 open ETS ETS.Binding Languages.SystemFC.ST ST.Runtime
 open Base (unScope)

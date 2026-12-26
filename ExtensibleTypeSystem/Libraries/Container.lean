@@ -8,7 +8,7 @@ def empty (I : Type) : IC I where
   Pos s := nomatch s
   next s := nomatch s
 
-/-- 前提を持たない規則。添字ごとの証拠を `Shape` とする。 -/
+/-- A rule without premises. Its `Shape` is the evidence at each index. -/
 def facts (P : I → Prop) : IC I where
   Shape i := PLift (P i)
   Pos _ := Empty
@@ -20,7 +20,8 @@ theorem derives_facts {P : I → Prop} {i} : Derives (facts P) i ↔ P i := by
     exact s.down
   · exact fun h => .apply ⟨h⟩ (fun p => nomatch p)
 
-/-- 位置の型と各位置の添字。位置の型は規則の引数ごとに異なってよい。 -/
+/-- The position type and the index at each position. The position type may vary with the rule
+arguments. -/
 abbrev Positions (I : Type) := Σ P : Type, P → I
 
 def Positions.append (a b : Positions I) : Positions I :=
@@ -28,7 +29,8 @@ def Positions.append (a b : Positions I) : Positions I :=
 
 def positions (xs : List I) : Positions I := ⟨Fin xs.length, xs.get⟩
 
-/-- 規則の引数を選ぶ。後続の引数の型や前提の個数は選んだ値に依存してよい。 -/
+/-- Choose a rule argument. Later argument types and the number of premises may depend on this
+choice. -/
 def collect {A : Type} (f : A → IC I) : IC I where
   Shape i := Σ a, (f a).Shape i
   Pos s := (f s.1).Pos s.2
@@ -41,7 +43,7 @@ def inferEach (ps : Positions I) (j : I) : IC I where
 
 def inferFrom (ps : List I) (j : I) := inferEach (positions ps) j
 
-/-- 結論と全前提を同じ写像で移す。規則を追加した後に `Derives` を取る。 -/
+/-- Map the conclusion and all premises by the same map. Take `Derives` after adding rules. -/
 def map {J : Type} (f : I → J) (R : IC I) : IC J where
   Shape j := Σ i, {_s : R.Shape i // f i = j}
   Pos s := R.Pos s.2.val
@@ -61,7 +63,7 @@ theorem derives_rules {R : Type} (d : R → I × Positions I) (i : I) :
   · rintro ⟨r, h, ps⟩
     exact .apply ⟨r, h⟩ ps
 
-/-- 両側の子は合成後の同じ帰納型を参照する。 -/
+/-- Children on both sides refer to the same composed inductive type. -/
 def sum (A B : IC I) : IC I where
   Shape i := A.Shape i ⊕ B.Shape i
   Pos
@@ -71,7 +73,8 @@ def sum (A B : IC I) : IC I where
     | .inl s => A.next s
     | .inr s => B.next s
 
-/-- 直和を選ぶ基盤での注入経路。構成子の定義時には合成順を固定しない。 -/
+/-- Injection paths for bases using sums. Constructor definitions need not fix the order of
+composition. -/
 class inductive Path (A : IC I) : IC I → Type 1 where
   | here : Path A A
   | left {B C : IC I} : Path A B → Path A (B.sum C)
@@ -90,8 +93,8 @@ where
 
 variable {A B C : IC I} {R : I → I → Type}
 
-/-- `R i j` は同じカテゴリーのスコープ間の写像。各部分構文は一段だけ
-解釈し、再帰呼び出しは合成した木の各子についてだけ受け取る。 -/
+/-- `R i j` maps scopes within a category. Interpret just one layer of each syntax fragment,
+receiving recursive calls only for children of the composed tree. -/
 abbrev Layer (A B : IC I) (R : I → I → Type) :=
   ∀ {i} (s : A.Shape i),
     (∀ p, ∀ {k}, R (A.next s p) k → Tree B k) → ∀ {j}, R i j → Tree B j
@@ -118,8 +121,8 @@ termination_by structural t
 end ETS.IC
 
 namespace ETS
-/-- 子の列。二項の場合は左を `true`、右を `false` に対応させる。
-各位置の型は異なってよい。 -/
+/-- A sequence of children. In the binary case `true` selects the left and `false` the right.
+Types may vary by position. -/
 scoped notation "⟪" x ", " y "⟫" => (fun i => match i with | true => x | false => y)
 scoped notation "⟪" x "⟫" => (fun (_ : Unit) => x)
 scoped notation "⟪⟫" => (fun (i : Empty) => Empty.elim i)

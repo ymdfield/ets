@@ -1,8 +1,8 @@
 import Languages.SystemFC.LocalState.Typing.Static
 import Languages.SystemFC.Safety.Typing.Kinding
 
-/-! 型の代入には、生きている領域名の保存だけが必要になる。
-セル型の列は参照しないので、同じ領域の空ストアにも判断を移せる。 -/
+/-! Type substitution needs only preservation of live region names. Since it ignores the cell type
+sequence, judgments also transfer to an empty store for the same region. -/
 namespace Languages.SystemFC.WithST
 open ETS ETS.Binding Languages.SystemFC.ST ST.Runtime Kind
 open Base (kindVar validTy up)

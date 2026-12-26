@@ -1,6 +1,6 @@
 import Languages.SystemF.Observation.Context
 
-/-! `WithFix` の評価の決定性と、閉じた代入の下での項・型の β 簡約。 -/
+/-! Determinism of `WithFix` evaluation and term and type β-reduction under closing substitutions. -/
 namespace Languages.SystemF.WithFix
 open ETS ETS.Binding
 local notation "T" => Closed Fix.ops
@@ -94,7 +94,7 @@ theorem unique {i : WithFix.dyn.Mode} {x y : WithFix.dyn.Config i}
 
 variable {m : Nat}
 
-/-- 開いた項の β 簡約は、任意の閉じた代入の下で一歩の簡約になる。 -/
+/-- β-reduction of an open term yields one reduction step under any closing substitution. -/
 theorem close_beta {n} (θ : Fin n → Ty Fix.ops 0) (s : Fin m → T)
     (A : Ty Fix.ops n) (b : Tm Fix.ops n (m+1)) (x : Tm Fix.ops n m) :
     Step (subst θ s (app (lam A b) x)) (subst θ s (subst tvar (snoc var x) b)) := by

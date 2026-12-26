@@ -1,7 +1,8 @@
 import Languages.SystemFC.LocalState.Lifetime.Finish
 
-/-! 終了する領域の位置は、束縛子の下ではストア宣言を弱化した型を持つ。
-型抽象と各分岐で、照合に用いる深さを保ったまま型注記を弱化する。 -/
+/-! Under binders, locations of the exiting region have types weakened from store declarations.
+Weaken type annotations under type abstractions and in each branch while preserving the
+matching depth. -/
 namespace Languages.SystemFC.WithST
 open ETS ETS.Binding Languages.SystemFC.ST ST.Runtime
 local notation "S" => (SystemFC.ops ⊕ₛ WithST.ops)

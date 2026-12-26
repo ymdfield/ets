@@ -1,8 +1,8 @@
 import Languages.SystemFC.LocalState.Progress.Exec
 
-/-! 定理1。任意の型付き開始構成からの有限実行を対象とする。
-実行判断の進行性は `run` の入口で述べ、ヒープと番地はキャストや
-`bind` の内側も含む任意の実行位置で調べる。 -/
+/-! Theorem 1. Finite executions from arbitrary typed initial configurations. State progress of
+execution judgments at entry to `run`. Inspect heaps and addresses at arbitrary execution
+positions, even inside casts and `bind`. -/
 namespace Languages.SystemFC.WithST
 open ETS Languages.SystemFC.ST ST.Runtime
 
@@ -61,8 +61,8 @@ private theorem runSafe {z : ST.State ops n 0 0} {A}
       (.inr (.inl ⟨.execDone _ _ _ r Γ H _ x,⟨rfl⟩⟩)) (fun i => nomatch i)
   · exact .inr m
 
-/-- 各結論の評価文脈は到達点を分解する任意の経路でよい。
-終了済み番号の禁止は、この到達点以降の全ての有限実行に及ぶ。 -/
+/-- Each conclusion may use any evaluation context decomposing the reached configuration. The ban
+on retired IDs extends to every subsequent finite execution from there. -/
 theorem theorem1 {x y : World ops × Tm ops 0 0 0} {T} (ok : OK (WithST g) (WithST g).start x T)
     (steps : (WithST g).dyn.Steps (WithST g).start x y) :
     OK (WithST g) (WithST g).start y T ∧ (WithST g).dyn.CanProgress (WithST g).start y ∧

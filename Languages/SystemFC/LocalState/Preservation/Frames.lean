@@ -1,7 +1,8 @@
 import Languages.SystemFC.LocalState.Preservation.Ordinary
 
-/-! 型抽象では外側の型変数の個数まで、実行中の領域では外側の宣言まで、
-世界の変更に関する保証を制限する。割当ての後は継続を新しいストアに移す。 -/
+/-! Restrict world-change guarantees to the outer type variable count at type abstractions and to
+outer declarations at active regions. After allocation transport the continuation to the new
+store. -/
 namespace Languages.SystemFC.WithST
 open ETS ETS.Binding Languages.SystemFC.ST ST.Runtime
 open Base (appHas tappHas cappHas)

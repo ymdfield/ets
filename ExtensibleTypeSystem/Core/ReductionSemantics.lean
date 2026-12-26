@@ -5,7 +5,8 @@ namespace ETS
 section Contexts
 variable {M : Type}
 
-/-- 第一添字が穴、第二添字が文脈全体の評価判断。根規則の定義にも使える。 -/
+/-- The first index is the evaluation judgment of the hole, the second that of the entire context.
+Root rules can also use this definition. -/
 inductive Ctx (Frame : M → M → Type) : M → M → Type where
   | hole {i} : Ctx Frame i i
   | wrap {i j k} : Frame j k → Ctx Frame i j → Ctx Frame i k
@@ -18,7 +19,8 @@ def plug {C : M → Type} {Frame : M → M → Type}
   | .wrap f rest => fill f (plug (Frame := Frame) (C := C) fill rest c)
 end Contexts
 
-/-- `fill` は状態を含む構成全体に作用する。根規則は同じ評価判断の構成を結ぶ。 -/
+/-- `fill` acts on the whole configuration, including state. Root rules relate configurations of
+the same evaluation judgment. -/
 structure Dynamics where
   Mode : Type
   Config : Mode → Type
@@ -45,7 +47,8 @@ inductive Steps (i : D.Mode) : D.Config i → D.Config i → Prop where
 def CanProgress (i : D.Mode) (c : D.Config i) : Prop :=
   D.Final i c ∨ ∃ d, D.Step i c d
 
-/-- フレームによる帰納的閉包と、同じ評価文脈で根簡約の両辺を包む定義の同値性。 -/
+/-- Equivalence between inductive closure under frames and enclosing both sides of a root
+reduction in the same evaluation context. -/
 theorem step_iff {j} {c d : D.Config j} :
     D.Step j c d ↔ ∃ (i : D.Mode) (E : Ctx D.Frame i j) (x y : D.Config i),
       D.root i x y ∧ c = plug (Frame := D.Frame) (C := D.Config) D.fill E x ∧

@@ -2,8 +2,8 @@ import Languages.SystemFC.Safety.Canonical
 import Languages.SystemFC.Safety.Rewriting.Completeness
 import Languages.SystemFC.Safety.Constructors.KPush
 
-/-! 定理51。値とキャストされた値を区別して型付け導出を帰納する。
-証拠変数がない文脈では型書換えの共通の行き先からキャスト前の値型を復元できる。 -/
+/-! Theorem 51. Induct on typing derivations, distinguishing values from cast values. Without
+evidence variables, a common reduct of types recovers the value type before casting. -/
 namespace Languages.SystemFC.Base
 open ETS ETS.Binding Kind Role
 variable {g : Parameter baseSyntax} {n u m p : Nat}

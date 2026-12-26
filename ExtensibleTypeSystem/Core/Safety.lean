@@ -31,7 +31,7 @@ theorem soundness_iff (i : L.dyn.Mode) :
     | refl => exact ⟨h, prog _ _ h⟩
     | cons step _ ih => exact ih (pres _ _ _ h step)
 
-/-- 全判断での型保存から、開始判断での型保存だけを取り出す。 -/
+/-- Specialize preservation for all judgments to the initial judgment. -/
 theorem soundness_of (prog : Progress L) (pres : Preservation L) :
     Soundness L :=
   (soundness_iff L L.start).mpr ⟨prog, pres L.start⟩

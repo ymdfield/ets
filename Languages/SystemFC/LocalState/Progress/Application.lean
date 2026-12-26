@@ -1,7 +1,8 @@
 import Languages.SystemFC.LocalState.Progress.Measure
 
-/-! 紙面 §7.3 の項適用。通常評価が求めるのは位置との照合までであり、
-領域が実行中かどうかは問わない。比較では左の照合後に限って右へ進む。 -/
+/-! Term application in paper proof §7.3. Ordinary evaluation only requires matching a location,
+regardless of whether its region is active. Comparison advances to the right only after
+matching the left. -/
 namespace Languages.SystemFC.WithST
 open ETS ETS.Binding Languages.SystemFC.ST ST.Runtime
 variable {g : WithPrelude source} {n l : Nat} {Γ : Env ops n 0 0} {w : World ops}

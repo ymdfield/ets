@@ -1,8 +1,9 @@
 import Languages.SystemF.Composition
 import Languages.SystemF.API.ST.Instrumented
 
-/-! 消去後の評価要求。関数位置とアクションの通常評価をそれぞれ適用・実行から
-分離する。要求区間の長さには実際の `WithST.dyn.Step` だけを数える。 -/
+/-! Evaluation demands after erasure. Separate ordinary evaluation of function positions and
+actions from application and execution respectively. Count only actual `WithST.dyn.Step` steps
+in demand segment lengths. -/
 namespace Languages.SystemF.WithST.Demand
 open ETS ETS.Binding ST.Erased
 local notation "ap" => Untyped.app
@@ -127,7 +128,8 @@ variable {i j : Mode}
 def part (f : ST.Erased.Frame i j) (x : Config i) : Part j := ⟨i,ST.Erased.fill f,x⟩
 def funPart (x : Expr) (a : State) : Part .eval := ⟨.eval,fun z => (z.1,ap z.2 x),a⟩
 
-/-- 外側の簡約より先に評価する位置。終了形である子への移動は要求木にだけ現れる。 -/
+/-- Positions evaluated before outer reduction. Descent to a child already in final form appears
+only in the demand tree. -/
 def focus : ∀ i : Mode, Config i → Option (Part i)
   | .start, .inl _ => none
   | .start, .inr z => some (part .executing z)
@@ -302,7 +304,8 @@ private theorem root_unique {x y x' z : Config i}
       | rfl | contradiction | (rename_i h; cases congrArg form h)
       | (rename_i h _; cases congrArg form h) | (rename_i h; cases Fin.ext h; rfl)
 
-/-- 根簡約と文脈内の簡約は競合しない。文脈内では `focus` が子を一意に定める。 -/
+/-- Root and contextual reductions do not compete. Within a context `focus` uniquely determines
+the child. -/
 theorem tick_unique {i : WithST.dyn.Mode} {x y z : WithST.dyn.Config i}
     (u : WithST.dyn.Tick record i x a y b) (v : WithST.dyn.Tick record i x a z c) :
     y = z ∧ b = c := by
@@ -339,8 +342,8 @@ theorem halt_of_ready {x : Config i} (h : ready i x = true) : Halt i x := by
   have no := (moves (tick_of_step s)).1
   exact Bool.noConfusion (h.symm.trans no)
 
-/-- 内側の要求が行き詰まれば残りの区間は空。終了形に達したときだけ
-外側に戻る。`b` は同じ一歩で根の観測を行った後の記録。 -/
+/-- If the inner demand gets stuck, the remaining segment is empty. Return outward only upon
+reaching a final form. `b` is the trace after observing the root in the same step. -/
 theorem split {n : Nat} (f : Frame i j) {x : Config i} {z : Config j}
     (h : WithST.dyn.Segment record j n (wrap f x) a z c) (stop : Halt j z) :
     ∃ l r y b, l + r = n ∧ WithST.dyn.Segment record i l x a y b ∧ Halt i y ∧
@@ -360,8 +363,9 @@ theorem split {n : Nat} (f : Frame i j) {x : Config i} {z : Config j}
       obtain ⟨l,r,y,b,len,left,hy,right,ok⟩ := ih u
       exact ⟨l+1,r,y,b,by omega,.cons t' left,hy,right,ok⟩
 
-/-- `begin` は通常評価・ST 実行、`dispatch` は値への適用・アクション実行。
-比較の左辺を評価する前に右辺を選ばないよう、右辺専用の段階を設ける。 -/
+/-- `begin` covers ordinary evaluation and ST execution; `dispatch` covers application of a value
+and execution of an action. A separate right-operand phase prevents selecting it before
+evaluating the left operand of a comparison. -/
 inductive Phase where
   | begin | dispatch | right | finish
 
@@ -375,7 +379,8 @@ def phases {i j : Mode} : Frame i j → Phase × Phase
     | .unitScrutinee .. | .boolScrutinee .. | .underBind .. | .matchRead | .matchWrite ..
     | .forceGet .. | .forceSet .. => (.dispatch,.finish)
 
-/-- 評価位置へ下りるための尺度。ラムダ本体とストアには直接下りない。 -/
+/-- Measure for descent to evaluation positions. Never descend directly into lambda bodies or
+stores. -/
 def size : ∀ {i}, Tree (Untyped.ops ⊕ₛ target).container i → Nat
   | ⟨.tm,_⟩, .node (.inr (.inl .app)) c => size (c true) + size (c false) + 1
   | ⟨.tm,_⟩, .node (.inr (.inr (.inr .seq))) c => size (c true) + size (c false) + 1
@@ -422,8 +427,9 @@ private theorem smaller (f : Frame i j) (x : Config i) :
 def Pending (p : Phase) (j : Mode) (x : Config j) : Prop :=
   ∃ i, ∃ (f : Frame i j) (u : Config i), (phases f).1 = p ∧ wrap f u = x
 
-/-- 要求木の添字に、消去後の区間長と、復元に使う木の節点数を別々に持つ。
-`blocked` は失敗した子だけを持ち、`resume` は子が終了形のときに限り後続を持つ。 -/
+/-- Index demand trees separately by erased segment length and the node count used in
+reconstruction. `blocked` has only the failed child; `resume` has a successor only for a child
+in final form. -/
 inductive Requests (record : ∀ i, Config i → Config i → A → A) :
     Phase → ∀ i, Config i → A → Config i → A → Nat → Nat → Prop where
   | endPoint {p i x a} : ¬ Pending p i x → Halt i x → Requests record p i x a x a 0 1
@@ -498,8 +504,8 @@ theorem Requests.segment {p x y n k} (t : Requests record p i x a y b n k) :
   | blocked f _ _ stop ih => exact ⟨ih.1.under f,stop⟩
   | resume f _ _ _ left right => exact ⟨(left.1.under f).append right.1,right.2⟩
 
-/-- 要求木の構成と分解は区間の両端と観測記録を保つ。終端は終了形と
-行き詰まりの両方を含み、入力に型付けを要求しない。 -/
+/-- Building and decomposing demand trees preserves both segment endpoints and the observation
+trace. Endpoints include final and stuck configurations. Inputs need not be typed. -/
 theorem terminal_iff {x : Config i} {z : Config i × A} :
     (Derives (WithST.dyn.traces record i x a) z ∧ Halt i z.1) ↔
       ∃ n k, Requests record .begin i x a z.1 z.2 n k := by
@@ -511,7 +517,7 @@ theorem terminal_iff {x : Config i} {z : Config i × A} :
 def functionFrame (x : Expr) : Frame .eval .eval :=
   .inl (.embed (i := ()) (j := ()) (.inl x))
 
-/-- 適用がすでに終了形でも、関数位置には真部分木が割り当てられる。 -/
+/-- Even if an application is already final, the function position gets a proper subtree. -/
 theorem Requests.function {p x y n k} {s : Nat} {g u : Expr}
     (t : Requests record p i x a y b n k) (hp : p = .begin)
     (hx : (⟨i,x⟩ : Sigma Config) = ⟨.eval,s,ap g u⟩) :
@@ -559,8 +565,8 @@ theorem Requests.ordinary {s r h e z l k}
         cases eq
         exact ⟨_,_,_,_,child,by omega⟩
 
-/-- 消去で同じ節点に残るのは先頭の型抽象と型適用だけなので、そこで
-数えるのは型の内部やラムダ本体を除いた連続する型構文の長さで十分。 -/
+/-- Only leading type abstractions and applications stay at the same node under erasure. Thus it
+suffices to count consecutive type constructs, excluding type interiors and lambda bodies. -/
 def depth : ∀ {i}, Tree (SystemF.ops ⊕ₛ WithST.ops).container i → Nat
   | ⟨.tm,_⟩, .node (.inr (.inl .tabs)) c => depth (c ()) + 1
   | ⟨.tm,_⟩, .node (.inr (.inl .tapp)) c => depth (c true) + 1
@@ -569,8 +575,9 @@ termination_by structural _ t => t
 
 open ST.Runtime (Scope)
 
-/-- 同じ要求に対する帰納仮定は `tabs` と `tapp` の直下だけで使う。
-型変数の個数が変わる場合も、型引数を代入した結果を再評価する必要はない。 -/
+/-- Use the induction hypothesis for the same demand only immediately under `tabs` and `tapp`.
+Even when the type variable count changes, the result of type argument substitution needs no
+reevaluation. -/
 inductive Peel (L : Scope) : ∀ {m n}, Instrumented.Term L m → Instrumented.Term L n → Prop where
   | tabs {n} (e : Instrumented.Term L (n+1)) : Peel L e (SystemF.tabs e)
   | tapp {n} (e : Instrumented.Term L n) (T) : Peel L e (SystemF.tapp e T)
@@ -579,8 +586,9 @@ theorem Peel.decreases {L : Scope} {m n} {d : Instrumented.Term L m}
     {e : Instrumented.Term L n} (h : Peel L d e) : depth d < depth e := by
   cases h <;> exact Nat.lt_succ_self _
 
-/-- 子の要求ではスコープ、注釈、評価判断を変えられる。親と同じ要求では
-消去で見えない型構文を一つ除く。この二種類の呼出しを同時に許す整礎帰納法。 -/
+/-- Child demands may change scope, annotations and evaluation judgment. For the parent's own
+demand remove one type construct invisible under erasure. Well-founded induction allows both
+kinds of call together. -/
 theorem restore_induction
     (P : Phase → ∀ i, Config i → A → Config i → A → ∀ L n, Instrumented.Term L n → Prop)
     (step : ∀ {p i x a y b l k}, Requests record p i x a y b l k →

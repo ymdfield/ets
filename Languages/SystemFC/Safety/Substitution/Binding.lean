@@ -1,7 +1,8 @@
 import Languages.SystemFC.Safety.Typing.Types
 
-/-! 三種類の変数への同時代入。枝の下では既存の像を各変数種の束縛数だけ
-弱化し、枝で導入する変数には同じ位置の変数を割り当てる。 -/
+/-! Simultaneous substitution for three variable sorts. Under a branch weaken existing images by
+each sort's binder count and map newly introduced variables to variables in the same
+positions. -/
 namespace Languages.SystemFC.Base
 open ETS ETS.Binding
 

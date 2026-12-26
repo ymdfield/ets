@@ -1,6 +1,7 @@
 import Languages.SystemFC.Safety.Substitution.Telescope
 
-/-! 項の同時代入と三つの β 簡約。単一の束縛も長さ一の枝文脈として扱う。 -/
+/-! Simultaneous term substitution and three β-reductions. Treat a single binder as a branch
+context of length one. -/
 namespace Languages.SystemFC.Base
 open ETS ETS.Binding Kind Role
 section

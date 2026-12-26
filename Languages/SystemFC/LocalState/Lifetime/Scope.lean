@@ -1,7 +1,7 @@
 import Languages.SystemFC.LocalState.Lifetime.Exit
 
-/-! 紙面 §5。終了済みのセル型を検査する文脈は、可視部分と局所部分を
-含む型変数列に、実行中の全領域の空ストアを追加したものである。 -/
+/-! Paper proof §5. To check retired cell types, extend the sequence of visible and local type
+variables with empty stores for all active regions. -/
 namespace Languages.SystemFC.WithST
 open ETS ETS.Binding Languages.SystemFC.ST ST.Runtime Kind
 variable {g : WithPrelude source} {n k r t l : Nat} {Γ : Env ops n 0 0}

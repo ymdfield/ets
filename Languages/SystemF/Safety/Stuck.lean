@@ -1,7 +1,7 @@
 import Languages.SystemF.Safety.Restore
 
-/-! 消去後の行き詰まりから、計装評価の有限なエラー導出を復元する。
-部分要求も行き詰まる場合と、部分要求が成功して検査に失敗する場合を区別する。 -/
+/-! Recover a finite instrumented error derivation from stuckness after erasure. Distinguish stuck
+subdemands from successful subdemands followed by a failed check. -/
 namespace Languages.SystemF.WithST.Demand
 open ETS ETS.Binding Languages.SystemF.ST ST.Runtime Instrumented
 open ST.Erased (Expr)
@@ -172,8 +172,9 @@ private theorem stuck_app {f x : Term L n} (bd : boundary (app f x))
     · exact .apply x ev call
   · exact .openApp x lt ev
 
-/-- 消去後に一歩も進めず終了形でもない通常評価。型構文に入る場合だけ
-消去後の大きさは同じで、先頭の型構文の数が一つ減る。 -/
+/-- Ordinary evaluation that can neither step nor finish after erasure. Only descent into type
+syntax leaves erased size unchanged; then the number of leading type constructs decreases by
+one. -/
 theorem stuck_eval {e : Term L n} (bd : boundary e)
     (stop : Halt .eval (s,observe e)) (bad : value (observe e) = false) :
     Fault L (.eval e) [] := by
@@ -291,8 +292,9 @@ private theorem stuck_action {r : Fin L.regions} {h : Heap L n} {e : Term L n}
     rw [← same,observe_var,addr] at stop
     exact False.elim (noRoot stop (.set s (L.name r) (observeHeap h) j (L.name r) (observe x)))
 
-/-- 先行計算の行き詰まりを `bind` が伝播する。読み書きの成功条件を満たす
-位置なら、消去後にも同じ番地で一歩進めるため、行き詰まりに反する。 -/
+/-- `bind` propagates stuckness of the preceding computation. A location meeting the read or write
+success condition would also permit an erased step at the same address, contradicting
+stuckness. -/
 theorem stuck_exec {r : Fin L.regions} {h : Heap L n} {e : Term L n} (bd : boundary e)
     (stop : Halt (.exec (L.name r)) (s,observeHeap h,observe e))
     (bad : ready (.exec (L.name r)) (s,observeHeap h,observe e) = false) :

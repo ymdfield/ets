@@ -2,8 +2,9 @@ import Languages.SystemF.Backtranslation.Types
 import Languages.SystemF.Observation.NoStrict
 import Languages.SystemF.Observation.Unit
 
-/-! 公開操作の訳を閉じた旧項で与え、型付きの旧項と消去後の対応を同時に得る。
-正格更新には訳を要求しない。系4では両方の文脈適用を同じ消去後の項に写す。 -/
+/-! Translate public operations to closed old terms, obtaining typed old terms and their erasure
+correspondence together. Strict updates need no translation. For Corollary 4 both context
+applications map to the same erased term. -/
 namespace Languages.SystemF.WithST.NoStrict
 open ETS ETS.Binding ST.Erased
 local notation "ι" => Signature.extendRight ST.ops
@@ -93,7 +94,8 @@ theorem back_typed (ops : Primitives) {Γ : Env source n m} {e A}
     rw [backTy_subst,eq]
     exact ⟨_,WithFix.parts.tappTy (C := backTy C) t (backTy B),u⟩
 
-/-- §8.4 の残る評価条件。閉じた単位型で一つの計算の収束だけを比較する。 -/
+/-- Remaining evaluation condition of §8.4. Compare only convergence of a single computation at
+closed unit type. -/
 def Adequate (ops : Primitives) :=
   ∀ {x y : Expr}, OK WithST .eval (0,x) ST.unitTy → Back ops x y →
     (Converges 0 x ↔ Converges 0 y)

@@ -1,9 +1,10 @@
 import Languages.SystemF.Backtranslation.Heap.Layout
 import Languages.SystemF.Backtranslation.Replay.Trace
 
-/-! §8.2。内側の計算には外側の添字を変更する権限がない。終了した領域の
-参照には、比較に用いる番地の条件だけを残す。現領域の各出現には、割当て
-直後の再開先・初期項・印を復元できることと、読出し経路を要求する。 -/
+/-! §8.2. Inner computations cannot change outer indices. For references to completed regions
+retain only the address condition for comparison. For each occurrence in the current region
+require recovery of the post-allocation restart point, initial term and mark, plus a read
+path. -/
 namespace Languages.SystemF.WithST.NoStrict.Replay
 open ETS ETS.Binding ST.Erased
 local infixl:70 " ◃ " => Untyped.app

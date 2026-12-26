@@ -1,9 +1,10 @@
 import ExtensibleTypeSystem.Libraries.Container
 
 /-!
-カテゴリーごとに参照できる変数種が異なる構文。子位置 `p` は親のカテゴリーで
-決まり、子のカテゴリーとスコープを決定する。構成子の追加は `Signature` の
-直和だけで行う。環境操作の恒等則と合成則は、変数と子位置について証明すればよい。
+Syntax where visible variable sorts vary by category. The parent category determines the child
+positions `p`, each of which determines the child's category and scope. Add constructors
+solely by taking sums of `Signature`s. For the identity and composition laws of environment
+operations it suffices to prove the variable and child-position cases.
 -/
 namespace ETS.Binding
 
@@ -49,8 +50,8 @@ def var (i : B.Var s γ) : A.Term s γ := .node (.inl i) (fun p => Empty.elim p)
 def node (a : A.Op s) (ts : ∀ p, Tree A.container (A.container.next (i := ⟨s,γ⟩) (.inr a) p)) :
     A.Term s γ := .node (.inr a) ts
 
-/-- 基盤と公開 API の木を、実行時構文を加えた構文木に埋め込む。
-各節点の子位置と束縛数は元の構文規則が決める。 -/
+/-- Embed base and public API trees into syntax extended with runtime forms. The original syntax
+rules determine each node's child positions and binder counts. -/
 def extendRight {F P : Signature B} (R : Signature B) {i}
     (t : Tree (F.sum P).container i) : Tree (F.sum (P.sum R)).container i :=
   match t with
@@ -64,13 +65,14 @@ theorem extendRight_var {F P : Signature B} (R : Signature B) (x : B.Var s γ) :
   apply congrArg (Tree.node _)
   funext j; cases j
 
-/-- 依存先の構成子を直和のどの位置から使うかを指定する。 -/
+/-- Specify the position in the sum from which to use a dependency's constructors. -/
 class inductive Path (A : Signature B) : Signature B → Type 1 where
   | here : Path A A
   | left {D E : Signature B} : Path A D → Path A (D.sum E)
   | right {D E : Signature B} : Path A E → Path A (D.sum E)
 
-/-- 子は注入先の構文で与えるため、別成分の構成子を含んでもよい。 -/
+/-- Children use the target syntax of the injection and may therefore contain constructors from
+other components. -/
 def Path.node {A D : Signature B} (path : Path A D) (a : A.Op s)
     (ts : ∀ p : (A.children a).1, let q := (A.children a).2 p
       D.Term (B.target q) (B.down q γ)) : D.Term s γ :=
@@ -86,7 +88,7 @@ where
 
 abbrev Env (B : Scopes C) := ∀ s, B.Scope s → B.Scope s → Type
 
-/-- `image` は変数の像、`lift` は子のスコープへの環境の移送。 -/
+/-- `image` gives variable images; `lift` transports an environment into a child's scope. -/
 structure Action (M : Env B) where
   image : ∀ {s γ δ}, M s γ δ → B.Var s γ → A.Term s δ
   lift : ∀ {s γ δ} (p : B.Slot s), M s γ δ → M (B.target p) (B.down p γ) (B.down p δ)
@@ -138,7 +140,8 @@ theorem compose (comp : ∀ {s γ δ θ}, M s γ δ → N s δ θ → P s γ θ)
     refine (ih p (a.lift ((A.children op).2 p) f) (b.lift ((A.children op).2 p) g)).trans ?_
     exact congrArg (fun e => c.walk e (ts p)) (u ((A.children op).2 p) f g)
 
-/-- 変数の像と束縛下への延長を保つ環境写像は、構文の拡張と可換である。 -/
+/-- Environment maps preserving variable images and extension under binders commute with syntax
+extension. -/
 theorem extendRight {F G : Signature B} (R : Signature B)
     (src : (F.sum G).Action M) (dst : (F.sum (G.sum R)).Action N)
     (map : ∀ {s γ δ}, M s γ δ → N s γ δ)

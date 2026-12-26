@@ -1,7 +1,7 @@
 import Languages.SystemFC.LocalState.Lifetime.RetireEnv
 
-/-! 領域終了後の文脈での型形成と等式。大域公理では引数だけが変わる。
-`ST` の状態と結果の内部射影も同じ変換を受ける。 -/
+/-! Type formation and equality in the context after region exit. Only arguments change for global
+axioms. The same transformation applies to internal state and result projections of `ST`. -/
 namespace Languages.SystemFC.WithST
 open ETS ETS.Binding Languages.SystemFC.ST ST.Runtime Kind Role
 open Base (CoreRules validTy validCo validTm kindVar kindConst kindApp kindAll

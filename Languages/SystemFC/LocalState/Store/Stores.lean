@@ -1,8 +1,9 @@
 import Languages.SystemFC.LocalState.Store.Evidence
 import Languages.SystemFC.Safety.Substitution.Telescope
 
-/-! ストアを含む同時代入。空の領域も保存し、既存の各番地で
-移送先のセル型が元のセル型への代入結果と一致することを要求する。 -/
+/-! Simultaneous substitution including stores. Preserve even empty regions. At every existing
+address require the target cell type to equal the substitution applied to the original cell
+type. -/
 namespace Languages.SystemFC.WithST
 open ETS ETS.Binding Languages.SystemFC.ST ST.Runtime
 open Base (block manyTy manyCo upTy)

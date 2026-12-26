@@ -1,7 +1,8 @@
 import Languages.SystemFC.Safety.Rewriting.Diamond
 
-/-! 付録 F.2 の補題47・48。等式の導出を、同じ role で共通の型へ書き換える
-二つの列に移す。等式変数だけを除外し、項変数の個数は制限しない。 -/
+/-! Appendix F.2, Lemmas 47 and 48. Convert an equality derivation into two sequences rewriting to
+a common type at the same role. Exclude only equality variables; term variable counts are
+unrestricted. -/
 namespace Languages.SystemFC
 open ETS ETS.Binding Base Role
 
@@ -141,7 +142,7 @@ variable {g : Parameter baseSyntax} {n m : Nat} {a b : Ty baseSyntax n} {r : Rol
 variable (wf : PreservationReq g) (good : ProgressReq g)
 include wf good
 
-/-- 補題47。`Co_ForAll` では型変数だけが増える。 -/
+/-- Lemma 47. `Co_ForAll` adds only a type variable. -/
 theorem joinOfCoEq {Γ : Env baseSyntax n 0 m} {γ}
     (h : Holds g (.coEq Γ γ r a b)) : TypeJoin g a r b := by
   have ready := rewriteReady (D := (Base g).staticRules) (g := g) wf (fun a => nomatch a)
@@ -150,7 +151,8 @@ theorem joinOfCoEq {Γ : Env baseSyntax n 0 m} {γ}
     .sum (joinCases ready good) .empty
   exact cases.derive h rfl
 
-/-- 補題48。型変数のみの任意の局所文脈で、表現等価な値型の先頭は一致する。 -/
+/-- Lemma 48. In any local context containing only type variables, representationally equivalent
+value types have identical heads. -/
 theorem consistent : ContextConsistent g :=
   fun _ _ _ _ _ h => (joinOfCoEq wf good h).consistent good
 

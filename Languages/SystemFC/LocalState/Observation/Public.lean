@@ -1,8 +1,8 @@
 import Languages.SystemFC.LocalState.Erased.Binding
 import Languages.SystemFC.LocalState.Simulation.Laws
 
-/-! 公開項の文脈は一つの自由な項変数を持つ。`observe` は代入を公開構文で
-行った後で消去する。ここでの観測には型付けを要求しない。 -/
+/-! A public term context has one free term variable. `observe` substitutes in public syntax
+before erasing. This observation requires no typing. -/
 namespace Languages.SystemFC.WithST
 open Languages.SystemFC.ST
 abbrev Closed := Tm source 0 0 0

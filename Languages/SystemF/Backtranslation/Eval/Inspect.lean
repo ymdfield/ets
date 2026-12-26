@@ -1,8 +1,8 @@
 import Languages.SystemF.Backtranslation.Eval.Demand
 import Languages.SystemF.Backtranslation.Eval.Outcome
 
-/-! 照合される項の評価。参照の表現を得た後、選択関数に渡すまでは
-読書きの本体を評価しない。比較だけはこの場で左右の番地を取り出す。 -/
+/-! Evaluate the scrutinee. Once the reference representation is available, defer the read and
+write bodies until it is passed to the selector. Only comparison extracts both addresses here. -/
 namespace Languages.SystemF.WithST.NoStrict.Replay
 open ETS ETS.Binding ST.Erased
 local infixl:70 " ◃ " => Untyped.app

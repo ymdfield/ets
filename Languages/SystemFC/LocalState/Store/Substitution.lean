@@ -1,8 +1,8 @@
 import Languages.SystemFC.LocalState.Store.Plain
 import Languages.SystemFC.Safety.Substitution.Terms
 
-/-! 実行中のヒープを含まない項への同時代入。`plain` が `run` を排除し、
-`Stores` が代入先の各位置に対する `locTy` の前提を与える。 -/
+/-! Simultaneous substitution into terms without active heaps. `plain` excludes `run`; `Stores`
+supplies `locTy` premises for every target location. -/
 namespace Languages.SystemFC.WithST
 open ETS ETS.Binding Languages.SystemFC.ST ST.Runtime Kind
 open scoped Base

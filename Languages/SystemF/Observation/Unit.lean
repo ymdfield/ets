@@ -1,10 +1,10 @@
 import Languages.SystemF.Observation.Fix
 import Languages.SystemF.LocalState.Operations
 
-/-! `WithFix` は型抽象を値とするので、型消去は任意の閉項の収束を保たない。
-Church 符号の単位型 `U` の観測には `q @U id` を使う。`q @α x : α` の
-評価が終わるなら、その終点は `x` に限られる。型 β が消える場合は
-関数位置に残る型抽象と型適用の個数が減る。 -/
+/-! Since `WithFix` treats type abstractions as values, type erasure does not preserve convergence
+of arbitrary closed terms. Observe Church-encoded unit `U` with `q @U id`. If evaluation of
+`q @α x : α` terminates, it must end at `x`. When a type β-step disappears, the number of type
+abstractions and type applications remaining in function position decreases. -/
 namespace Languages.SystemF.WithFix
 open ETS ETS.Binding ST.Erased
 local notation "ι" => Signature.extendRight ST.ops
@@ -33,7 +33,7 @@ theorem erase_sub {k l} (σ : Fin n → Ty Fix.ops k) (s : Fin m → Tm Fix.ops 
   erw [TwoLevel.extendRight_subst ST.ops]
   exact WithST.compile_subst (ι ∘ σ) (ι ∘ s) (ι e)
 
-/-- 項変数のない項では、型の代入は消去結果に影響しない。 -/
+/-- For terms without term variables, type substitution does not affect erasure. -/
 theorem erase_closed {p} (σ : Fin p → Ty Fix.ops n) (q : Tm Fix.ops p 0) :
     erase (subst σ Fin.elim0 q : Tm Fix.ops n m) = WithST.lift m (erase q) := by
   rw [erase_sub]
@@ -276,7 +276,8 @@ private theorem close_observe {C : Tm Fix.ops 0 1} {A} {e : T}
     rfl
   rw [eq,observe_unit ty,erase_sub]; rfl
 
-/-- 旧文脈の結果を `@U id` で観測すれば、消去後には `()` を渡した結果を比較できる。 -/
+/-- Observing the result of an old context with `@U id` lets us compare results after passing `()`
+following erasure. -/
 theorem observe_context {C : Tm Fix.ops 0 1} {A e f}
     (c : parts.Has (fun _ => A) C U) (t : OK WithFix () e A) (u : OK WithFix () f A)
     (h : Contextual A e f) :

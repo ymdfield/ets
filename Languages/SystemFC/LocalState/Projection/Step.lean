@@ -1,7 +1,7 @@
 import Languages.SystemFC.LocalState.Projection.Roots
 
-/-! `WithST` の開始判断から消去後の通常評価への射影。
-型抽象は型変数を増やすので、帰納法では項変数だけを閉じる。 -/
+/-! Project the initial judgment of `WithST` onto erased ordinary evaluation. Since type
+abstraction adds type variables, close only term variables in the induction. -/
 namespace Languages.SystemFC.WithST.Erased
 open ETS
 variable {g : WithPrelude source} {i j : ST.Mode ops} {w v : ST.World ops}

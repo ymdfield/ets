@@ -1,8 +1,8 @@
 import Languages.SystemFC.Composition
 
-/-! FC 付録 H の消去を ST の機械構成に拡張する。証拠そのものは消えるが、
-証拠抽象の本体を要求する時点を保存するため `delay` と `force` が残る。
-位置には領域番号と番地を残す。領域の終了は番号の再利用を伴わない。 -/
+/-! Extend FC erasure from Appendix H to ST machine configurations. Evidence disappears, but
+`delay` and `force` preserve when an evidence abstraction's body is demanded. Locations retain
+region ID and address. Region exit never reuses IDs. -/
 namespace Languages.SystemFC.WithST.Erased
 open ETS ETS.Binding
 
@@ -64,7 +64,7 @@ def erase (x : Tm WithST.ops n u m) : Term m := raw x
 def compile (x : Tm source n u m) : Term m :=
   erase (Signature.extendRight ST.Runtime.ops x)
 
-/-- 公開項は発行済みの番号を一つも参照しない。 -/
+/-- Public terms refer to no issued IDs. -/
 inductive Public : Term m → Prop where
   | var : Public (.var i)
   | lam : Public b → Public (.lam b)

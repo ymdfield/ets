@@ -1,7 +1,7 @@
 import Languages.SystemFC.LocalState.Lifetime.Retire
 
-/-! 終了する領域の宣言だけを削除し、残る各宣言内の型に `retire` を施す。
-その領域を宣言していない整形式な文脈では、この操作は恒等写像になる。 -/
+/-! Remove only the exiting region's declaration and apply `retire` to types in all remaining
+declarations. This is the identity on well-formed contexts not declaring that region. -/
 namespace Languages.SystemFC.WithST
 open ETS ETS.Binding Languages.SystemFC.ST ST.Runtime Kind
 open Base (manyTy manyCo manyTm block upTy)

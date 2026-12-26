@@ -1,7 +1,7 @@
 import Languages.SystemFC.LocalState.Store.Operations
 
-/-! 紙面 §6.3 の実行規則。更新はセル型を変えず、割当てでは
-既存の全セルと継続を同じストア宣言へ弱化する。 -/
+/-! Execution rules of paper proof §6.3. Updates preserve cell types. Allocation weakens all
+existing cells and the continuation to the same store declaration. -/
 namespace Languages.SystemFC.WithST
 open ETS ETS.Binding Languages.SystemFC.ST ST.Runtime Kind Role
 open Base (appHas castHas coSym renameTm)

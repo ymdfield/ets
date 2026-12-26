@@ -1,8 +1,9 @@
 import Languages.SystemF.LocalState.Operations
 
-/-! 系4の旧項に対する制約。二つの自由変数をともに `()` にしたときの評価を追う。
-旧項の消去結果では、頭の変数を要求した時点で計算が終わるか、その変数を関数として
-適用して行き詰まる。従って成功する評価は両変数を順に要求できない。 -/
+/-! Restriction on old terms for Corollary 4. Trace evaluation with both free variables set to
+`()`. In an erased old term, demanding a head variable either ends computation or applies that
+variable as a function and gets stuck. Successful evaluation therefore cannot demand both
+variables in turn. -/
 namespace Languages.SystemF.WithST.Old
 open ETS ETS.Binding ST.Erased
 local notation "ap" => Untyped.app
@@ -49,7 +50,7 @@ private theorem unit_stuck {n x y} (s : Step (n,ap one x) y) : False := by
 
 private abbrev close (e : Term m) : Expr := sub (fun _ => one) e
 
-/-- 閉じた側の一歩が存在すれば、両変数の代入内容に依存しない一歩を取り出せる。 -/
+/-- A step on the closed side yields a step independent of both variable substitutions. -/
 private theorem uniform (h : Pure e) :
     (∃ i, e = Untyped.var i) ∨ (∃ b, e = Untyped.lam b ∧ Pure b) ∨ e = Fix.erased ∨
     (Demand.value (close e) = false ∧ ∀ {n y}, Step (n,close e) y →

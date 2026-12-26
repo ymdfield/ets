@@ -1,9 +1,10 @@
 import ExtensibleTypeSystem
 
 /-!
-単純型付きラムダ計算。型は一つの基底型と関数型からなる。
-`Tm E m` は項変数 `m` 個のスコープでの項を表す。名前呼び評価は閉じた項を
-対象とし、適用の関数位置だけを評価する。β 簡約は引数を評価せずに代入する。
+Simply typed lambda calculus with one ground type and function types. `Tm E m` denotes terms
+in scope of `m` term variables. Call-by-name evaluation operates on closed terms and evaluates
+only the function position of applications. β-reduction substitutes the argument without
+evaluating it.
 -/
 namespace Languages.STLC
 open ETS ETS.Binding
@@ -50,7 +51,7 @@ local notation:40 Γ:41 " ⊢ " e:41 " ∶ " A:41 => Judgment.has Γ e A
 local infixr:70 " ⇒ₜ " => arr
 local infixl:75 " ·ₐ " => app
 
-/-- 規則のパラメータ。導出の再帰は合成後の `Derives` が担う。 -/
+/-- Rule parameters. `Derives` handles recursion over derivations after composition. -/
 inductive Rule (E : Syntax) where
   | varTy (m : Nat) (Γ : Env E m) (i : Fin m)
   | lamTy (m : Nat) (Γ : Env E m) (A : Ty E) (e : Tm E (m+1)) (B : Ty E)

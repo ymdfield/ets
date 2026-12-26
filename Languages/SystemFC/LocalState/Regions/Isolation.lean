@@ -1,8 +1,8 @@
 import Languages.SystemFC.LocalState.Regions.Path
 import Languages.SystemFC.LocalState.Typing.Consistency
 
-/-! 定理1の領域隔離。位置の照合が済んだ時点で、根簡約の導出を使わずに
-領域と番地を確定する。比較の両辺は終了済みでもよい。 -/
+/-! Region isolation in Theorem 1. Determine region and address as soon as location matching
+completes, without a root reduction derivation. Both comparison operands may be retired. -/
 namespace Languages.SystemFC.WithST
 open ETS ETS.Binding Languages.SystemFC.ST ST.Runtime Role
 

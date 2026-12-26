@@ -1,7 +1,8 @@
 import Languages.SystemFC.LocalState.Preservation.Overlap
 
-/-! 紙面 §6 の通常評価と実行判断の重なり。実行中の項がキャストであれば、
-通常評価のスタックを仮定せず、実行判断のまま内側の一歩を扱う。 -/
+/-! Overlap of ordinary evaluation and execution judgments in paper proof §6. For a cast in
+execution, handle the inner step in the execution judgment itself without assuming an ordinary
+evaluation stack. -/
 namespace Languages.SystemFC.WithST
 open ETS ETS.Binding Languages.SystemFC.ST ST.Runtime
 variable {g : WithPrelude source} {n r : Nat} {Γ Δ : Env ops n 0 0}

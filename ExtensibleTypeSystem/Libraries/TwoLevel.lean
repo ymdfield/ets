@@ -2,9 +2,10 @@ import ExtensibleTypeSystem.Libraries.Scoped
 import ExtensibleTypeSystem.Libraries.Binding
 
 /-!
-型の中には型変数だけが現れ、項の中には型変数と項変数が現れる構文。
-`V` は型変数の種類の集合。`Empty` なら型変数なし、`Unit` なら一種類となる。
-子位置は型と項のどちらを要求するかと、そこで導入する各種の変数の数を指定する。
+Types contain only type variables; terms may contain type and term variables. `V` is the set
+of type variable sorts: `Empty` for no type variables, `Unit` for one sort. Child positions
+specify whether a type or term is required and how many variables of each sort are introduced
+there.
 -/
 namespace ETS.Binding.TwoLevel
 inductive Cat where | ty | tm
@@ -185,7 +186,7 @@ theorem extendRight_subst (f : Sub (F ⊕ₛ G) s γ δ) (t : (F ⊕ₛ G).Term 
         tvar, var, Signature.extendRight_var]
 end
 
-/- 束縛のない位置では、もとの環境をそのまま使える。 -/
+/- Use the original environment unchanged at positions without binders. -/
 theorem addCases_zero {α : Type} (f : Fin m → α) (g : Fin 0 → α) :
     Fin.addCases (motive := fun _ => α) f g = f := by
   funext i
@@ -213,7 +214,7 @@ theorem lift_term_zero {a b : Counts V × Nat} (f : Sub A tm a b) :
     rw [addCases_zero]
     exact funext fun i => rename_id A (f.2 i)
 
-/-- 構成子に対する環境操作の等式を子位置ごとに示す。 -/
+/-- Prove equations for environment operations on constructors one child position at a time. -/
 scoped macro "map_children " ops:ident : tactic => `(tactic| (
   erw [Signature.Action.run_node]
   congr 1

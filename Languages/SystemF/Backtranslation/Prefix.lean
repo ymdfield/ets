@@ -1,7 +1,7 @@
 import Languages.SystemF.Safety.Value
 
-/-! 評価の任意の有限接頭列に対して両側が前進するか、対応する値が得られる
-ことを示す。`Safe` は定理1が与える進行性と隔離を評価位置に継承する。 -/
+/-! Show that for any finite evaluation prefix both sides advance or produce corresponding values.
+`Safe` passes progress and isolation from Theorem 1 down to evaluation positions. -/
 namespace Languages.SystemF.WithST.NoStrict
 open ETS ETS.Binding ST.Erased
 local infixl:70 " ◃ " => Untyped.app

@@ -1,8 +1,8 @@
 import Languages.SystemFC.LocalState.Typing.Regularity
 import Languages.SystemFC.Safety.Substitution.Evidence
 
-/-! `sameState` の証拠を空のセル列で型付けする。証拠の代入では
-ストアの内容を参照せず、型変数の束縛の下でも領域名だけを保存する。 -/
+/-! Type `sameState` evidence with an empty cell sequence. Evidence substitution ignores store
+contents and preserves only region names even under type variable binders. -/
 namespace Languages.SystemFC.WithST
 open ETS ETS.Binding Languages.SystemFC.ST ST.Runtime Kind Role
 open scoped Base

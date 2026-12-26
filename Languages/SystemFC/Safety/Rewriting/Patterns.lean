@@ -1,7 +1,7 @@
 import Languages.SystemFC.Safety.Rewriting.Rewrite
 
-/-! 補題41・42。型族の左辺には型族が出現しない。自由変数の出現数に
-基づいて代入を結合する。全称型の束縛変数には線形性を要求しない。 -/
+/-! Lemmas 41 and 42. Type family left-hand sides contain no type families. Combine substitutions
+by free variable occurrence counts. Universally bound variables need not occur linearly. -/
 namespace Languages.SystemFC
 open ETS ETS.Binding Base Role
 
@@ -13,8 +13,8 @@ theorem TypeRed.rename {r} (h : TypeRed g a r b) (ρ : Fin n → Fin m) :
     TypeRed g (renameTy ρ a) r (renameTy ρ b) := by
   rw [renameAsSubst,renameAsSubst]; exact h.substitute _
 
-/-- 名目的な書換えは、代入による同一視を保つ。公理の場合には
-同じ型族公理の二つのインスタンスに F.1(2e) を適用する。 -/
+/-- Nominal rewriting preserves identification by substitution. In the axiom case apply F.1(2e) to
+two instances of the same type family axiom. -/
 theorem TypeRed.agree (good : GoodAxioms g) (h : TypeRed g a N b)
     {σ τ : Fin n → Ty E m} (e : substTy σ a = substTy τ a) :
     substTy σ b = substTy τ b := by
@@ -176,7 +176,8 @@ private theorem sumOne {f : Fin m → Nat} (e : (List.ofFn f).sum = 1) :
       | zero => rfl
       | succ j => exact (h (sumZero z j)).elim
 
-/-- 各変数の像は、その変数が一度だけ出現する引数の書換え先から決まる。 -/
+/-- Each variable's image is determined by the reduct of the argument containing its sole
+occurrence. -/
 theorem Pattern.pullVec (good : GoodAxioms g) {ts : Fin m → Ty E p}
     {counts : Fin m → Fin p → Nat} {ys : Fin m → Ty E n}
     (pats : ∀ j, Pattern (ts j) (counts j))

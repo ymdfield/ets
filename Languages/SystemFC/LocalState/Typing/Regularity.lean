@@ -2,8 +2,9 @@ import Languages.SystemFC.LocalState.Typing.Formation
 import Languages.SystemFC.LocalState.Typing.Primitives
 import Languages.SystemFC.Safety.Typing.Regularity
 
-/-! 定理1の型保存に使う正則性。公開定数の型は空文脈で形成し、
-使用位置に弱化する。内部射影の kind は元の ST 型の引数から得る。 -/
+/-! Regularity for preservation in Theorem 1. Form public constant types in the empty context and
+weaken them at use sites. Derive kinds of internal projections from the original ST type
+arguments. -/
 namespace Languages.SystemFC.WithST
 open ETS ETS.Binding Languages.SystemFC.ST ST.Runtime Role Kind
 open Base (kindVar kindConst kindApp kindAll validTy)

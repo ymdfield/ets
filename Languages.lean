@@ -10,4 +10,4 @@ import Languages.SystemFC.Safety
 import Languages.SystemFC.Erasure
 import Languages.SystemFC.LocalState.Equivalence
 
-/-! ETS を利用する基盤言語と API。 -/
+/-! Base languages and APIs built with ETS. -/

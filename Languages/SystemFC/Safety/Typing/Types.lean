@@ -1,6 +1,6 @@
 import Languages.SystemFC.Safety.Typing.Inversion
 
-/-! 型の同時代入と、型定数に対する引数列の一意性。 -/
+/-! Simultaneous type substitution and uniqueness of argument sequences for type constants. -/
 namespace Languages.SystemFC.Base
 open ETS ETS.Binding
 variable {E : Syntax}
@@ -179,7 +179,8 @@ theorem substWeak (τ : Fin (n+1) → Ty E m) (a : Ty E n) :
     substTy τ (renameTy Fin.castSucc a) = substTy (fun i => τ i.castSucc) a := by
   rw [renameAsSubst,substComp]; rfl
 
-/-- 全称型の本体を具体化すると、束縛子の下に持ち上げた代入の末尾が型引数になる。 -/
+/-- Instantiating a universal type's body puts the type argument last in the substitution lifted
+under the binder. -/
 theorem instLast (x : Ty E m) (T : Ty E (n+1)) :
     substTy (snoc tvar x) (substTy (up σ) T) = substTy (snoc σ x) T := by
   rw [substComp]
@@ -202,7 +203,7 @@ private theorem scopeHEq {s : Cat} {γ δ : V.Scope s} {a : (ops ⊕ₛ E).Term 
 private theorem tyIndex {γ : V.Scope .ty} (e : γ = scope n 0 0) :
     (⟨Cat.ty,γ⟩ : Sigma V.Scope) = ⟨Cat.ty,scope n 0 0⟩ := by rw [e]
 
-/-- 拡張構文の型については拡張側が一段分の証明を与える。 -/
+/-- For types in extension syntax, the extension supplies one layer of the proof. -/
 theorem tyInduction (P : ∀ {n}, Ty E n → Prop)
     (tv : ∀ {n} (i : Fin n), P (tvar i))
     (hd : ∀ {n} h, P (n := n) (constant h))

@@ -1,7 +1,7 @@
 import Languages.SystemF.Composition
 
-/-! 領域番号の供給。`run` の内側で新しい領域を開いても、外側の継続や
-ヒープに残る位置の番号は新しい供給番号より小さい。 -/
+/-! Region ID supply. Even after opening a fresh region inside `run`, location IDs remaining in
+outer continuations and heaps are smaller than the new supply counter. -/
 namespace Languages.SystemF.WithST
 open ETS ETS.Binding ST.Erased
 
@@ -84,7 +84,7 @@ private theorem frame_issued {i j : Mode} {x y : Config i} (f : ST.Erased.Frame 
     obtain ⟨le,t⟩ := ih ok.1
     exact ⟨le,t,issued.mono ok.2 le⟩
 
-/-- 型付けに依存せず、すべての評価位置で領域番号の上界を保つ。 -/
+/-- Preserve the upper bound on region IDs at every evaluation position independently of typing. -/
 theorem issued_step {i : WithST.dyn.Mode} {x y : WithST.dyn.Config i}
     (step : WithST.dyn.Step i x y) (ok : Issued i x) :
     supply i x ≤ supply i y ∧ Issued i y := by

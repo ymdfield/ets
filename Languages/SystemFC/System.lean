@@ -1,8 +1,8 @@
 import Languages.SystemFC.Axioms
 import Languages.SystemFC.Dynamics
 
-/-! 基盤の規則を左側に固定する。`Holds` は合成した言語の静的導出である。
-型保存は全判断、ETS の進行性と健全性は `top` を対象とする。 -/
+/-! Fix base rules on the left. `Holds` denotes static derivations of the composed language.
+Preservation covers all judgments; ETS progress and soundness concern `top`. -/
 namespace Languages.SystemFC
 open ETS ETS.Binding
 
@@ -21,7 +21,7 @@ def progressGoal := Guarantees.progressGoal Base PreservationReq ProgressReq
 def preservationGoal := Guarantees.preservationGoal Base PreservationReq
 def soundnessGoal := Guarantees.soundnessGoal Base PreservationReq ProgressReq
 
-/-- 定理51は任意個の型変数を許す。項変数と等式の仮定は含めない。 -/
+/-- Theorem 51 permits any number of type variables but no term variables or equality assumptions. -/
 def progressInTypeContexts : Prop :=
   ∀ g, PreservationReq g → ProgressReq g → ∀ n (ks : Fin n → Kind),
     ProgressAt (Base g) (.eval n 0 0 (typeContext ks))

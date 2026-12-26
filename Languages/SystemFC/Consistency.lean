@@ -1,6 +1,6 @@
 import Languages.SystemFC.System
 
-/-! 付録 A.1・F.2。基盤言語の値型、整合性、並列書換え。 -/
+/-! Appendices A.1 and F.2. Value types, consistency and parallel rewriting in the base language. -/
 namespace Languages.SystemFC
 open ETS ETS.Binding Kind Role
 

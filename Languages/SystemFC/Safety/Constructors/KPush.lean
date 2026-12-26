@@ -1,8 +1,9 @@
 import Languages.SystemFC.Safety.Constructors.Iota
 import Languages.SystemFC.Safety.Constructors.Lift
 
-/-! S_KPush。構成子の親の型引数にはキャストの射影を、存在型引数には
-反射律を使う。等式の左辺には逆向き、右辺とフィールドには順向きの証拠を合成する。 -/
+/-! S_KPush. Use cast projections for the constructor's parent type arguments and reflexivity for
+existential arguments. Compose evidence backward on left sides of equalities and forward on
+right sides and fields. -/
 namespace Languages.SystemFC.Base
 open ETS ETS.Binding Kind Role
 variable {E : Syntax} [Decl E E] {D : IC (Judgment E)} {g : Parameter E} [CoreRules D g] {n u m p b c d : Nat} {Γ : Env E n u m}

@@ -1,7 +1,7 @@
 import Languages.SystemFC.Environment
 
-/-! `data Unit = ()` と `data Bool = False | True` を FC の大域宣言で表す。
-型名と構成子名は別の名前空間に属する。各 `case` の枝は変数を束縛しない。 -/
+/-! Represent `data Unit = ()` and `data Bool = False | True` by global FC declarations. Type and
+constructor names occupy distinct namespaces. No `case` branch binds variables. -/
 namespace Languages.SystemFC
 variable {E : Syntax} {n u m : Nat}
 
@@ -38,7 +38,7 @@ def Parameter.standard : Parameter E :=
       else if i = boolCon false ∨ i = boolCon true then some ⟨0,0,0,0,nullary boolName⟩
       else none }
 
-/-- 親の型で絞り込むことで、構成子の欠落や差替えだけでなく追加も除外する。 -/
+/-- Filtering by parent type rules out additions as well as missing or replaced constructors. -/
 def Parameter.standardConstructors (g : Parameter E) (i : Symbol .constructor) :=
   (g.constructors i).filter fun ⟨_,_,_,_,s⟩ => decide (s.parent = unitName ∨ s.parent = boolName)
 

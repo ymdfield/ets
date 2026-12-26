@@ -1,6 +1,6 @@
 import Languages.SystemFC.System
 
-/-! 付録 H。消去先には項変数だけが残る。 -/
+/-! Appendix H. Only term variables survive in the erasure target. -/
 namespace Languages.SystemFC.Erasure
 open ETS ETS.Binding Kind Role
 

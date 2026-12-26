@@ -1,7 +1,7 @@
 import Languages.SystemFC.Composition
 
-/-! `WithST` の任意の簡約列で番号の発行は単調で、終了済みの番号は
-再び実行中にならない。セル型の代入や局所変数の封印は区別しない。 -/
+/-! Along any `WithST` reduction sequence, ID issuance is monotone and retired IDs never become
+active again. Ignore differences due to cell type substitution and sealing of local variables. -/
 namespace Languages.SystemFC.WithST
 open ETS Languages.SystemFC.ST ST.Runtime
 

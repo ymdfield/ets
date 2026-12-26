@@ -1,7 +1,8 @@
 import Languages.SystemFC.LocalState.Lifetime.Outer
 
-/-! 紙面 §5 補題5①④。型と証拠には位置が現れないため、必要なのは
-領域名の発行だけである。項では、外側から見える各位置の照合結果も保つ。 -/
+/-! Paper proof §5, Lemma 5(i, iv). Types and evidence contain no locations, so only issuance of
+region names matters. For terms also preserve the matching result for each externally visible
+location. -/
 namespace Languages.SystemFC.WithST
 open ETS ETS.Binding Languages.SystemFC.ST ST.Runtime
 local notation "S" => (SystemFC.ops ⊕ₛ WithST.ops)

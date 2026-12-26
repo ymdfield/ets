@@ -1,7 +1,8 @@
 import Languages.SystemF.Backtranslation.Replay.Execution
 
-/-! 一領域の履歴を一操作ずつ延長する。操作 `j` の直前の表現は `ready j`、
-直後の表現は `ready (j+1)` とする。過去の再開先を変更せずに後続の位置を加える。 -/
+/-! Extend one region's history one operation at a time. Use `ready j` immediately before
+operation `j` and `ready (j+1)` immediately after. Add subsequent positions without changing
+earlier restart points. -/
 namespace Languages.SystemF.WithST.NoStrict.Replay
 open ETS ETS.Binding ST.Erased
 local infixl:70 " ◃ " => Untyped.app

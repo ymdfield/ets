@@ -1,7 +1,7 @@
 import Languages.SystemFC.LocalState.Typing.Kinding
 
-/-! ST の最終規則の反転。実行判断では、全セルとアクションが同じ
-ストア宣言の下で型付けされることを取り出す。 -/
+/-! Invert the final ST rule. In execution judgments extract typing of all cells and the action
+under the same store declaration. -/
 namespace Languages.SystemFC.WithST
 open ETS ETS.Binding Languages.SystemFC.ST ST.Runtime Kind
 open Base (unScope binInj allInj appInv tappInv castInv)

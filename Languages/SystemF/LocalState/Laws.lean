@@ -1,7 +1,7 @@
 import Languages.SystemF.LocalState.Equivalence
 
-/-! 定理2の二つの等式。閉項の弱化は `Λs` と `λr` の下に入るために必要であり、
-消去後は項変数の改名だけが残る。`u` と `v` のいずれにも収束を仮定しない。 -/
+/-! The two equations of Theorem 2. Weaken closed terms to enter `Λs` and `λr`; only term variable
+renaming survives erasure. Neither `u` nor `v` need converge. -/
 namespace Languages.SystemF.WithST
 open ETS ETS.Binding Languages.SystemF.ST ST.Erased Region
 local notation "ap" => Untyped.app

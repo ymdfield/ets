@@ -1,7 +1,8 @@
 import Languages.SystemFC.LocalState.Preservation.Frames
 
-/-! 紙面 §6 の保存定理。開始判断から現れるモードごとに帰納法の結論を変える。
-比較の右引数へ進む場合は、左引数の照合からスタックの向きを確定する。 -/
+/-! Preservation theorem of paper proof §6. Vary the induction conclusion by mode encountered from
+the initial judgment. When advancing to the right comparison operand, use matching of the left
+operand to determine stack orientation. -/
 namespace Languages.SystemFC.WithST
 open ETS ETS.Binding Languages.SystemFC.ST ST.Runtime
 open Base (appHas appInv)

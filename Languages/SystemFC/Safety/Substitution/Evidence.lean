@@ -1,8 +1,9 @@
 import Languages.SystemFC.Safety.Substitution.Binding
 import Languages.SystemFC.Safety.Preservation.Casts
 
-/-! 証拠の同時代入。変数を変数に写す場合と任意の証拠に写す場合で
-同じ導出帰納法を用いる。全称型の下で必要な弱化を先に前者から導く。 -/
+/-! Simultaneous evidence substitution. Use the same derivation induction for variables mapped to
+variables or to arbitrary evidence. First derive weakening under universal types from the
+former case. -/
 namespace Languages.SystemFC.Base
 open ETS ETS.Binding Role Kind
 section

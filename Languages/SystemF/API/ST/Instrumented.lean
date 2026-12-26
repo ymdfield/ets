@@ -1,10 +1,10 @@
 import Languages.SystemF.API.ST.Dynamics
 
-/-! Moggi & Sabry §6.3 図7・8。型消去前の項から成功とエラーを導出する。
-`L` は導出全体に必要な位置と領域の束縛先。`Layout.fresh` が名前の生成順と
-新鮮性を定める。型変数は領域、`seq` 内の局所変数、自由変数、
-評価で開いた変数の順。
-割当て列は `Dynamics.traces` に合わせて新しいものを先頭に置く。 -/
+/-! Moggi & Sabry, §6.3, Figures 7 and 8. Derive successes and errors from terms before type
+erasure. `L` supplies binding sites for locations and regions throughout the derivation.
+`Layout.fresh` specifies name generation order and freshness. Type variables occur in order:
+regions, locals inside `seq`, free variables, then variables opened during evaluation.
+Allocations appear newest first, as in `Dynamics.traces`. -/
 namespace Languages.SystemF.WithST
 open ETS.Binding Languages.SystemF.ST ST.Runtime
 
@@ -34,7 +34,8 @@ abbrev Log (L : Scope) (n : Nat) := List (Allocation (L.regions+n))
 
 variable {L : Scope} {n k : Nat}
 
-/-- 残りの型引数の数と、弱頭正規形のまま受け取れる項引数の数。 -/
+/-- The remaining number of type arguments and the number of term arguments that can be accepted
+while remaining in weak head normal form. -/
 private def arity : Prim → Nat × Nat
   | .unitVal | .boolVal _ => (0,0)
   | .caseUnit => (1,1)
@@ -60,7 +61,8 @@ inductive Value : Term L n → Prop where
 def region (L : Scope) (r : Fin L.regions) : Ty WithST.ops (L.regions+n) :=
   tvar (r.castAdd n)
 
-/-- `Λ` で開いた変数のうち先頭の一つを型引数で置き換え、後続の変数を詰める。 -/
+/-- Replace the first variable opened by `Λ` with a type argument and close the gap in the
+subsequent indices. -/
 def instantiate {m b : Nat} (h : m ≤ b) (A : Ty WithST.ops m) :
     Fin (b+1) → Ty WithST.ops b := fun i =>
   if h₁ : i.val < m then tvar ⟨i.val, by omega⟩
@@ -70,9 +72,10 @@ def instantiate {m b : Nat} (h : m ≤ b) (A : Ty WithST.ops m) :
 private def weakenLog (h : n ≤ k) (xs : Log L n) : Log L k :=
   xs.map (Allocation.map (renameTy (Fin.castLE (Nat.add_le_add_left h L.regions))))
 
-/-- `seq` の第1引数だけで開いた変数を局所変数の区間に移す。割当て列を
-生成順に読むと、この区間が内側の宣言に先行する。区間の連続性と総数は
-`Result.freshNames` が定めるので、自由変数や別の `seq` の変数と同一視できない。 -/
+/-- Move variables opened only in the first argument of `seq` into the local variable interval. In
+allocation order this interval precedes inner declarations. `Result.freshNames` fixes
+contiguity and the total count, preventing identification with free variables or variables of
+another `seq`. -/
 private def localLog (base : Nat) (bound : base + (k-n) ≤ n) (xs : Log L k) : Log L n :=
   let ρ : Fin (L.regions+k) → Fin (L.regions+n) := fun i =>
     if hi : i.val < L.regions+n then ⟨i.val,hi⟩
@@ -153,15 +156,16 @@ inductive Exec (L : Scope) : {n : Nat} → Fin L.regions → Heap L n → Term L
         ⟨h.1,fun k => if k = j then x else h.2 k⟩ (var i)
 end
 
-/-- 図8のエラーでも、それまでに生成した名前を新鮮に保つ。型変数の局所宣言は
-エラーの結果には現れない。 -/
+/-- Keep names generated so far fresh even for errors in Figure 8. Local type variable
+declarations do not occur in error results. -/
 def addresses (xs : Log L n) := xs.filterMap Allocation.address
 
 inductive Request (L : Scope) (n : Nat) where
   | eval (e : Term L n)
   | exec (r : Fin L.regions) (h : Heap L n) (e : Term L n)
 
-/-- 引数を一つ受け取れる値。部分適用のほか、適用で計算を始める値を含む。 -/
+/-- Values accepting one argument, including both partial applications and values that start
+computing on application. -/
 inductive Callable : Term L n → Term L n → Prop where
   | partialApp {v x} : Value (app v x) → Callable v x
   | lam (A b x) : Callable (SystemF.lam A b) x
@@ -186,7 +190,8 @@ private def location (v : Term L n) := ∃ i, v = var i
 private def present (r : Fin L.regions) (h : Heap L n) (v : Term L n) :=
   ∃ i, v = var i ∧ ∃ j : Fin h.1, L.address i = (r,j.val)
 
-/-- 値の形を検査する通常評価。`getST` と `setST` だけはストア内の番地も調べる。 -/
+/-- Ordinary evaluation inspects value shapes. Only `getST` and `setST` also inspect addresses in
+the store. -/
 inductive Inspect : Request L n → Term L n → (Term L n → Prop) → Prop where
   | unitCase (A e x) : Inspect (.eval (caseUnit A e x)) e (· = unitVal)
   | boolCase (A e x y) : Inspect (.eval (caseBool A e x y)) e (fun v => ∃ b, v = boolVal b)
@@ -197,8 +202,8 @@ inductive Inspect : Request L n → Term L n → (Term L n → Prop) → Prop wh
   | set (r h A e x) :
       Inspect (.exec r h (app (app (tapp (tapp setST (region L r)) A) e) x)) e (present r h)
 
-/-- 図8。成功した前提の後で検査が失敗する場合と、要求した部分計算が
-エラーを返す場合に限る。成功導出の不在だけでは発散と区別できない。 -/
+/-- Figure 8. A check must fail after successful premises or a demanded subcomputation must return
+an error. Absence of a success derivation alone cannot distinguish errors from divergence. -/
 inductive Fault (L : Scope) : {n : Nat} → Request L n → List Address → Prop where
   | tabs {n : Nat} {e : Term L (n+1)} {xs} :
       Fault L (.eval e) xs → Fault L (.eval (SystemF.tabs e)) xs

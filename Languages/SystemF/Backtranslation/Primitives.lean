@@ -1,7 +1,7 @@
 import Languages.SystemF.Backtranslation.Handler
 
-/-! §8.1。アクションは配分関数と継続を受け取る。参照に関しては
-選択関数を引数に取る位置まで簡約し、参照の評価と成分の選択を分ける。 -/
+/-! §8.1. Actions receive a dispatcher and a continuation. Reduce references to the point where
+they take a selector argument, separating reference evaluation from component selection. -/
 namespace Languages.SystemF.WithST.NoStrict.Replay
 open ETS ETS.Binding ST.Erased
 local infixl:70 " ◃ " => Untyped.app
@@ -10,7 +10,7 @@ local notation "V" => Untyped.var (E := target)
 local notation "cl" => Untyped.subst
 local notation "E" => WithFix.erase
 
--- 型付き操作の構文に沿って消去し、代入の内部では構文木を展開しない。
+-- Erase by the syntax of typed operations without unfolding syntax trees inside substitutions.
 local macro "erase_action " p:ident : tactic =>
   `(tactic| simp only [$p:ident,fields,idAt,operation,WithFix.erase_lam,
     WithFix.erase_tabs,WithFix.erase_tapp,WithFix.erase_app,WithFix.erase_var,WithFix.erase_closed])

@@ -1,7 +1,8 @@
 import Languages.SystemFC.LocalState.Store.Heap
 
-/-! 領域終了は変数を束縛しない。型の代入と可換であり、公開構文の
-注入像を固定する。型構成子の宣言と公理の両辺はこの注入像に属する。 -/
+/-! Region exit binds no variables. It commutes with type substitution and fixes the image of
+public syntax under injection. Type constructor declarations and both sides of axioms belong
+to this image. -/
 namespace Languages.SystemFC.WithST
 open ETS ETS.Binding Languages.SystemFC.ST ST.Runtime Kind Role
 local notation "S" => (SystemFC.ops ⊕ₛ WithST.ops)

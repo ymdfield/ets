@@ -1,7 +1,8 @@
 import Languages.SystemFC.LocalState.Observation.Convergence
 
-/-! 定理2、紙面 §3.1。中断しているヒープを交換しても、局所判断の文脈は
-ストア型だけで決まる。消去後の区間を復元する際は管理歩の数を指定しない。 -/
+/-! Theorem 2, paper proof §3.1. Even after replacing a suspended heap, only the store type
+determines the local judgment's context. Leave the administrative step count unspecified when
+reconstructing an erased segment. -/
 namespace Languages.SystemFC.WithST
 open ETS Languages.SystemFC.ST ST.Runtime
 variable {g : WithPrelude source} {w : World ops} {n r : Nat} {Γ : Env ops n 0 0}
@@ -63,7 +64,8 @@ private theorem preserveContext {i j} (E : Ctx (Frames g) i j)
   | hole => exact p
   | wrap f _ ih => exact presFrame wf f ih
 
-/-- 同じ型のセル列を持つ任意のヒープへ交換できる。交換は一歩の簡約ではない。 -/
+/-- Any heap with the same sequence of cell types may replace the original. Replacement is not a
+reduction step. -/
 theorem replace_heap {T} {h : Heap ops n 0 0} {e : Tm ops n 0 0}
     (E : Ctx (Frames g) (exec n 0 0 Γ r) (.inl .top))
     (ok : OK (WithST g) (WithST g).start (enclose E (w,h,e)) T)
@@ -91,7 +93,8 @@ local notation "inside" => ETS.plug (Frame := Erased.Frame) (C := Erased.Config)
 variable (good : ProgressReq g)
 include good
 
-/-- 同じ局所区間を二つの消去後の評価文脈で再現し、それぞれの型付き実行を復元する。 -/
+/-- Replay the same local segment in two erased evaluation contexts and reconstruct each typed
+execution. -/
 theorem typed_replay {A B} {u v : Machine} {x z : Erased.State}
     (E F : Ctx Erased.Frame .eval .eval)
     (hu : OK (WithST g) (WithST g).start u A) (hv : OK (WithST g) (WithST g).start v B)

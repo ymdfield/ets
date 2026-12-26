@@ -1,7 +1,8 @@
 import Languages.SystemFC.LocalState.Lifetime.Scope
 
-/-! 紙面 §5 補題5②。終了済みの宣言に記録した型も、外側の領域名を
-含み得る。新旧の全セル型に同じ置換を施し、残る領域名だけで型を形成する。 -/
+/-! Paper proof §5, Lemma 5(ii). Types in retired declarations may also contain outer region
+names. Apply the same replacement to all old and new cell types and form types using only
+remaining region names. -/
 namespace Languages.SystemFC.WithST
 open ETS ETS.Binding Languages.SystemFC.ST ST.Runtime Kind
 local notation "S" => (SystemFC.ops ⊕ₛ WithST.ops)

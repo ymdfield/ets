@@ -2,8 +2,9 @@ import Languages.SystemFC.Safety.Typing.Formation
 import Languages.SystemFC.Safety.Preservation.Uniqueness
 import Languages.SystemFC.Safety.Typing.Regularity
 
-/-! 定理34。評価文脈の穴の型は外側の型付けから取り出す。
-特に型抽象の穴では型変数を一つ増やし、分岐では全ての枝の導出を再利用する。 -/
+/-! Theorem 34. Extract the type of an evaluation context's hole from outer typing. In particular,
+add one type variable in a type abstraction hole and reuse all branch derivations in case
+analysis. -/
 namespace Languages.SystemFC.Base
 open ETS ETS.Binding Judgment Kind Role Guarantees
 
@@ -52,8 +53,8 @@ theorem preservationOfRoots
     · exact framePreserves f s ih
     · nomatch f
 
-/- キャストの根規則には、簡約の副条件と簡約元の導出を照合するため、
-合成後の規則全体での一意性と正則性が必要になる。 -/
+/- Cast root rules require uniqueness and regularity across all composed rules to match reduction
+side conditions against the source derivation. -/
 class StaticFacts {E : Syntax} [Decl E E] (D : IC (Judgment E)) (g : outParam (Parameter E)) : Prop where
   unique : ∀ {n u m} {Γ : Env E n u m} {e A B},
     Derives D (.has Γ e A) → Derives D (.has Γ e B) → A = B

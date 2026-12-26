@@ -1,7 +1,8 @@
 import Languages.SystemF.Backtranslation.Prefix
 
-/-! 関数が値で適用全体は値でない場合に、根規則または評価要求から
-適用できる関数の形を特定する。照合の対象が値なら根規則の前提も従う。 -/
+/-! When the function is a value but the application is not, identify applicable function shapes
+from a root rule or evaluation demand. If the scrutinee is a value, the root rule premises
+also follow. -/
 namespace Languages.SystemF.WithST.NoStrict.Replay
 open ETS ST.Erased Demand
 local infixl:70 " ◃ " => Untyped.app

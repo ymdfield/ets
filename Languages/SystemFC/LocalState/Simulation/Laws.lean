@@ -1,7 +1,7 @@
 import Languages.SystemFC.LocalState.Simulation.Reflection
 
-/-! 通常評価の収束を観測する。文脈は公開構文の消去像を全て含む。
-穴は項変数であり、ラムダや分岐の下、複数箇所にも現れてよい。 -/
+/-! Observe convergence of ordinary evaluation. Contexts include all erasures of public syntax.
+The hole is a term variable that may occur under lambdas or branches and in multiple places. -/
 namespace Languages.SystemFC.WithST
 open ETS ETS.Fresh Languages.SystemFC.WithST.Erased
 namespace Erased
@@ -87,7 +87,7 @@ theorem run_write_read_equiv (u : Expr) {v : Expr} (hv : Public v) :
       s.under (D := dyn) (j := .eval) (Frame.underRun n)
     exact l.trans (.cons (.root Root.exit) .refl)
 
-/-- 公開項の消去像の収束は予約済み領域の個数に依存しない。 -/
+/-- Convergence of an erased public term is independent of the number of reserved regions. -/
 theorem supply_independent (e : Tm source 0 0 0) (n m : Nat) :
     Converges n (compile e) ↔ Converges m (compile e) :=
   convergence (.refl (public_compile e))

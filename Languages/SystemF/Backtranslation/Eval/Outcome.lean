@@ -1,8 +1,9 @@
 import Languages.SystemF.Backtranslation.Heap.Cells
 import Languages.SystemF.Backtranslation.Primitives
 
-/-! 通常評価が返す値。比較結果には分岐の一致を、内部操作には継続を渡した
-ときの読書きの一致を要求する。関数位置で再び適用できるのは `plain` のみ。 -/
+/-! Values returned by ordinary evaluation. Comparisons must agree on the branch; internal
+operations must agree on reads and writes when given a continuation. Only `plain` can be
+applied again in function position. -/
 namespace Languages.SystemF.WithST.NoStrict.Replay
 open ETS ETS.Binding ST.Erased
 local infixl:70 " ◃ " => Untyped.app

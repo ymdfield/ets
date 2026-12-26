@@ -2,18 +2,19 @@ import Languages.SystemF.Safety.Base
 import Languages.SystemF.Safety.Demand
 import Languages.SystemF.Safety.Issued
 
-/-! Moggi & Sabry §6.4。計装評価の安全性と、消去前後の有限評価の対応。
-`∆` は自由型変数、`Σ` は領域と位置の宣言に対応する。
-評価で開いた型抽象を `∆′`、新たな領域と位置の宣言を `Σ` の末尾への追加で表す。
-計装評価の `err` は `Fault`、型消去後の `err` は終了形でない行き詰まりに対応する。 -/
+/-! Moggi & Sabry §6.4. Safety of instrumented evaluation and correspondence of finite evaluations
+before and after erasure. `∆` represents free type variables; `Σ` declares regions and
+locations. Represent type abstractions opened during evaluation by `∆′` and append new region
+and location declarations to `Σ`. Instrumented `err` corresponds to `Fault`; erased `err` to a
+stuck nonfinal configuration. -/
 namespace Languages.SystemF.WithST
 open ETS ETS.Binding Languages.SystemF.ST ST.Runtime ST.Erased
 
 private def has {n m} (Γ : Env WithST.ops n m) (e : Tm WithST.ops n m) (A : Ty WithST.ops n) :=
   Derives WithST.staticRules (.annotated (.has Γ e A))
 
-/-- 定理の入出力では全位置を一つの動的環境で型付けする。途中のストアや
-独立した局所宣言を結果の型付けに持ち込まない。 -/
+/-- Type all locations in a single dynamic environment at the theorem's input and output. Exclude
+intermediate stores and independent local declarations from result typing. -/
 def boundary : ∀ {i}, Tree (SystemF.ops ⊕ₛ WithST.ops).container i → Prop
   | ⟨.ty,_⟩, _ => True
   | ⟨.tm,_⟩, .node a c =>
@@ -38,15 +39,16 @@ private def addCell (D : Runtime.Scope) (p : Fin D.regions × Nat) : Runtime.Sco
   cells := D.cells + 1
   address := snoc D.address p
 
-/-- `enter` だけが次の領域番号を進め、`newRef` だけが局所ストアを伸ばす。
-文脈の外側からは見えない入れ子の割当ても根簡約で拾う。列の先頭が最新。 -/
+/-- Only `enter` advances the next region ID; only `newRef` extends the local store. Root
+reductions capture even nested allocations invisible outside the context. The newest entry
+comes first. -/
 private def record : ∀ i, Config i → Config i → List Address → List Address
   | .start, _, _, xs => xs
   | .eval, (n,_), (m,_), xs => if n < m then .region n :: xs else xs
   | .exec r, (_,h,_), (_,g,_), xs => if h.1 < g.1 then .cell r h.1 :: xs else xs
 
-/-- 動的環境の `∆,Σ` を計装評価の `Σ最終,∆` に埋め込む。
-未生成の領域を型引数から参照することはできない。 -/
+/-- Embed dynamic environment `∆,Σ` into instrumented evaluation's `Σfinal,∆`. Type arguments
+cannot refer to regions not yet generated. -/
 private def embedTypes (n : Nat) {k cap : Nat} (h : k ≤ cap) : Fin (n+k) → Fin (cap+n) :=
   Fin.addCases (Fin.natAdd cap) (fun i => (i.castLE h).castAdd n)
 
@@ -54,14 +56,15 @@ private def restore {n} {L : Runtime.Scope} (e : Instrumented.Term L n) :
     Body WithST.ops n 0 L :=
   rename (Fin.addCases (Fin.natAdd n) (fun i => i.castAdd L.regions)) (Fin.natAdd 0) e
 
-/-- 通常の型変数の前に `seq` 専用の束縛先を確保し、領域の添字を保つ。 -/
+/-- Reserve binding sites specific to `seq` before ordinary type variables, preserving region
+indices. -/
 private def reserve (a n k : Nat) : Fin (n+k) → Fin (a+n+k) :=
   Fin.addCases (fun i => (Fin.natAdd a i).castAdd k) (Fin.natAdd (a+n))
 
-/-- Notation 5.5・6.2。各段で `Σ` に一宣言を追加する。位置の内容型 `A` は
-その時点の領域だけを参照し、最終スコープに移すと計装評価の記録と一致する。
-`allowed` は既存領域のうち番地を追加できるものを指定する。二つのカウンタは
-次の領域名と、`seq` のために使用した局所型変数の数。 -/
+/-- Notations 5.5 and 6.2. Append one declaration to `Σ` per stage. A location's content type `A`
+refers only to regions then present and matches the instrumented trace when moved into the
+final scope. `allowed` specifies which existing regions can gain addresses. The counters track
+the next region name and the number of local type variables used for `seq`. -/
 def extensions {n : Nat} (cap : Nat) (allowed : Nat → Prop) (next : Nat) (D : Runtime.Scope)
     (W : StoreTy WithST.ops n D) :
     IC (List (Allocation (cap+n)) × Nat × Nat × (Σ L : Runtime.Scope, StoreTy WithST.ops n L)) :=
@@ -81,15 +84,15 @@ private def quantify {n : Nat} : ∀ d, Ty WithST.ops (n+d) → Ty WithST.ops n
   | 0, A => A
   | d+1, A => quantify d (all A)
 
-/-- `∆,Σ,∆′` の変数を `∆,∆′,Σ` の順に並べる。 -/
+/-- Reorder the variables of `∆,Σ,∆′` as `∆,∆′,Σ`. -/
 private def reorder (n k d : Nat) : Fin (n+k+d) → Fin (n+d+k) :=
   Fin.addCases (Fin.addCases (fun i => (i.castAdd d).castAdd k) (Fin.natAdd (n+d)))
     (fun i => (Fin.natAdd n i).castAdd k)
 
 open Instrumented (Eval Exec Fault addresses)
 
-/-- 一つの導出に登場する名前の束縛先。新鮮な名前を生成順に番号付けする。
-セルの内容型や既存領域への追加の可否は、名前の選択条件に含めない。 -/
+/-- Binding sites for names in a single derivation. Number fresh names in generation order.
+Neither cell content types nor permission to extend existing regions constrain name selection. -/
 structure Layout (D : Runtime.Scope) where
   scope : Runtime.Scope
   regions : D.regions ≤ scope.regions
@@ -115,7 +118,7 @@ def Layout.input (b : Layout D) (e : Body WithST.ops n 0 D) :
     Instrumented.Term b.scope (b.aux+n) :=
   rename (embedTypes (b.aux+n) b.regions ∘ reserve b.aux n D.regions) (Fin.castLE b.cells) e
 
-/-- `d` は通常評価で開いた型変数の数。ST 実行では常に 0。 -/
+/-- `d` counts type variables opened by ordinary evaluation. It is always 0 in ST execution. -/
 structure Result (D : Runtime.Scope) (n d : Nat) extends Layout D where
   log : Instrumented.Log scope (aux+(n+d))
   term : Instrumented.Term scope (aux+(n+d))
@@ -142,7 +145,8 @@ def execError (next r : Nat) (h : Fin k → Body WithST.ops n 0 D) (e : Body Wit
   ∃ b : Layout D, ∃ xs a, b.fresh next xs ∧ b.scope.name a = r ∧
     Fault b.scope (.exec a ⟨k,b.input ∘ h⟩ (b.input e)) xs
 
-/-- 定理6.3(1)。各計装評価が返した型変数を再び量化すると元の型になる。 -/
+/-- Theorem 6.3(1). Requantifying the type variables returned by each instrumented evaluation
+recovers the original type. -/
 def PureSafety : Prop :=
   ∀ (n next : Nat) (D : Runtime.Scope) (W : StoreTy WithST.ops n D)
     (e : Body WithST.ops n 0 D) (A : Ty WithST.ops (n+D.regions)),
@@ -159,7 +163,8 @@ def PureSafety : Prop :=
         boundary (restore o.term) ∧
         has (extendStore Fin.elim0 o.scope U) (restore o.term) (renameTy (ρ ∘ swap) B)
 
-/-- 定理6.3(2)。各実行で返されたストアと結果を、確保時の型で拡張した環境で調べる。 -/
+/-- Theorem 6.3(2). Check each execution's returned store and result in the environment extended
+with allocation-time types. -/
 def ExecutionSafety : Prop :=
   ∀ (n next r k : Nat) (D : Runtime.Scope) (W : StoreTy WithST.ops n (D.active r k)),
     let L := D.active r k
@@ -182,8 +187,9 @@ def ExecutionSafety : Prop :=
           (∀ j, ∃ i, address o.scope i = (r,j.val) ∧ typed (o.heap.2 j) (U i)) ∧
           typed o.term (renameTy ρ A)
 
-/-- §6.4 が参照する定理5.7・5.8。成功導出を消去すると同じ割当て列で終了する。
-逆に、消去後の有限評価には同じ結果の計装評価か、計装評価のエラーが対応する。 -/
+/-- Theorems 5.7 and 5.8 cited in §6.4. Erasing a successful derivation yields termination with
+the same allocation sequence. Conversely, a finite erased evaluation corresponds to
+instrumented evaluation with the same result or an instrumented error. -/
 private def compatible {O : Type} (i : Mode) (start : Config i) (success : O → Prop)
     (observe : O → Config i × List Address) (failure : Prop) : Prop :=
   let terminal := fun z : Config i × List Address =>
@@ -211,7 +217,7 @@ def ExecutionCompatibility : Prop :=
         (fun o => ((o.last next,⟨o.heap.1,close ∘ o.heap.2⟩,Erased.ret (close o.term)),addresses o.log))
         (execError next r h e)
 
-/-- 系6.4。公開項を消去した後、有限回の評価で `err` に達しない。 -/
+/-- Corollary 6.4. After erasing a public term, no finite evaluation reaches `err`. -/
 def ErasureSafety : Prop :=
   ∀ e A, Typed e A → ∀ z, WithST.dyn.Steps .eval (0,compile e) z →
     WithST.dyn.CanProgress .eval z
@@ -219,7 +225,7 @@ def ErasureSafety : Prop :=
 section
 local notation "F" => (SystemF.ops ⊕ₛ WithST.ops)
 
-/-- `rules` の注釈付き判断を System F の構造補題に渡す。 -/
+/-- Pass annotated judgments of `rules` to the structural lemmas of System F. -/
 abbrev typingParts : Parts :=
   ⟨WithST.ops, { Fragment.empty with rules := Fix.component.rules ⊕ᵢ primitives ⊕ᵢ runtime }⟩
 
@@ -362,7 +368,8 @@ private theorem ren_cases : typingParts.Cases typingParts.Renaming := by
     rw [eq]
     exact seq_typed (ih (0 : Fin 2) Ξ f g ok) (ih (1 : Fin 2) Ξ f g ok)
 
-/-- §4.2。変数の検索結果を保つ改名は、型束縛、項束縛、局所ストアを越えて延長できる。 -/
+/-- §4.2. Renamings preserving variable lookup extend across type binders, term binders and local
+stores. -/
 theorem weaken {m p q} {Γ : Env WithST.ops n m} {Ξ : Env WithST.ops p q} {e A}
     (f : Fin n → Fin p) (g : Fin m → Fin q) (ok : ∀ i, Ξ (g i) = renameTy f (Γ i))
     (h : Derives WithST.staticRules (.annotated (.has Γ e A))) :
@@ -388,7 +395,8 @@ private theorem sub_closed {p} (σ : Fin n → Ty WithST.ops p) (A : Ty WithST.o
   rw [typingParts.subst_rename]
   exact congrArg (fun g => substTy g A) (funext fun i => nomatch i)
 
-/-- 局所宣言の下では、外から来た項を弱化し、束縛された領域と位置をそのまま残す。 -/
+/-- Under local declarations, weaken incoming terms and leave bound regions and locations
+unchanged. -/
 def underTypes {p} (l : Nat) (σ : Fin n → Ty WithST.ops p) :
     Fin (n+l) → Ty WithST.ops (p+l) :=
   Fin.addCases (fun i => renameTy (Fin.castAdd l) (σ i)) (fun j => tvar (Fin.natAdd p j))
@@ -482,8 +490,8 @@ private theorem sub_cases : typingParts.Cases typingParts.Substitution := by
     erw [eq]
     exact seq_typed (ih (0 : Fin 2) Ξ σ u ok) (ih (1 : Fin 2) Ξ σ u ok)
 
-/-- §4.2 の同時代入。`run` の本体と全セルには同じ代入を施し、
-`hide` の局所宣言に含まれる外側の型変数も具体化する。 -/
+/-- Simultaneous substitution from §4.2. Apply the same substitution to the body of `run` and all
+cells. Also instantiate outer type variables in local declarations of `hide`. -/
 theorem substitute {m p q} {Γ : Env WithST.ops n m} {Ξ : Env WithST.ops p q} {e A}
     (σ : Fin n → Ty WithST.ops p) (s : Fin m → Tm WithST.ops p q)
     (ok : ∀ i, Derives WithST.staticRules (.annotated (.has Ξ (s i) (substTy σ (Γ i)))))
@@ -497,7 +505,7 @@ theorem primitive {m} (Γ : Env WithST.ops n m) (a : Prim) :
   rw [← typingParts.subst_rename Fin.elim0 tvar,typingParts.subst_id]
   exact .apply (.inr (.inr (.inl ⟨n,m,Γ,a,⟨rfl⟩⟩))) (fun j => nomatch j)
 
-/-- §4.3 の実行結果 `pure @ρ @A u`。格納項 `u` に値であることは要求しない。 -/
+/-- Execution result `pure @ρ @A u` of §4.3. The stored term `u` need not be a value. -/
 theorem ret_typed {m} {Γ : Env WithST.ops n m} {e A} (s : Ty WithST.ops n)
     (h : Derives WithST.staticRules (.annotated (.has Γ e A))) :
     Derives WithST.staticRules (.annotated (.has Γ (ST.ret s A e) (st s A))) := by
@@ -507,7 +515,7 @@ theorem ret_typed {m} {Γ : Env WithST.ops n m} {e A} (s : Ty WithST.ops n)
   rw [typingParts.subst_arr,sub_st] at f
   exact annotated_iff.mpr (typingParts.appTy f (annotated_iff.mp h))
 
-/-- §4.2 の `K` 一層分の型付け。 -/
+/-- Typing one layer of `K` from §4.2. -/
 theorem bind_typed {m} {Γ : Env WithST.ops n m} {x f s A B}
     (t : Derives WithST.staticRules (.annotated (.has Γ x (st s A))))
     (u : Derives WithST.staticRules (.annotated (.has Γ f (arr A (st s B))))) :
@@ -520,9 +528,9 @@ theorem bind_typed {m} {Γ : Env WithST.ops n m} {x f s A B}
 
 variable {m r : Nat} (Γ : Env WithST.ops n m) (W : StoreTy WithST.ops n (D.active r k))
 
-/-- `system-f-fix-st.md` §4.1, §4.4（325–327 行）。現在の領域の参照を
-外側の変数、割当て済みのセル、終了済みの宣言の順に調べる。状態型の一致が
-決めるのは束縛された領域であり、消去後の読書き規則の番地検査には頼らない。 -/
+/-- `system-f-fix-st.md` §§4.1 and 4.4 (lines 325–327). Check current-region references in order:
+outer variables, allocated cells, retired declarations. Equality of state types determines the
+bound region without relying on address checks in erased read and write rules. -/
 theorem active_address (i : Fin (m+(D.active r k).cells))
     (A : Ty WithST.ops (n+(D.regions+1)))
     (h : extendStore Γ (D.active r k) W i =
@@ -580,8 +588,8 @@ private theorem var_type {Γ : Env WithST.ops n m} {i A}
   cases r <;> obtain ⟨e⟩ := eq <;> cases e
   rfl
 
-/-- §4.1 の `dom(H) = dom(Tρ)` は `storePremises` で両者が共有する `Fin k`。
-§4.3 の読出しではその添字の導出を取り出し、書込みでは同じ導出だけを置き換える。 -/
+/-- In §4.1, `dom(H) = dom(Tρ)` is the `Fin k` shared in `storePremises`. A read in §4.3 extracts
+the derivation at that index; a write replaces just that derivation. -/
 theorem active_cell (i : Fin (m+(D.active r k).cells))
     (A : Ty WithST.ops (n+(D.regions+1)))
     (ref : Derives WithST.staticRules (.annotated (.has (extendStore Γ (D.active r k) W)
@@ -606,7 +614,7 @@ theorem subst_app {a b} (σ : Fin a → Term b) (f x : Term a) :
 
 variable (next : Nat) (δ : Fin m → Expr)
 
-/-- §4.3 項 β。`δ` が外側の参照を解決する。引数 `x` に値であることは要求しない。 -/
+/-- §4.3, term β. `δ` resolves outer references. Argument `x` need not be a value. -/
 theorem beta {A B : Ty WithST.ops n} {b : Tm WithST.ops n (m+1)} {x}
     (tb : Derives WithST.staticRules (.annotated (.has (snoc Γ A) b B)))
     (tx : Derives WithST.staticRules (.annotated (.has Γ x A))) :
@@ -624,7 +632,7 @@ theorem beta {A B : Ty WithST.ops n} {b : Tm WithST.ops n (m+1)} {x}
   · exact annotated_iff.mpr (typingParts.subst_last ren_cases sub_cases
       (annotated_iff.mp tb) (annotated_iff.mp tx))
 
-/-- §4.3 型 β。型抽象と型適用が消えるため、消去後の項は同一である。 -/
+/-- §4.3, type β. Type abstraction and application disappear, leaving identical erased terms. -/
 theorem type_beta (A : Ty WithST.ops n) {b : Tm WithST.ops (n+1) m} {C}
     (tb : Derives WithST.staticRules (.annotated (.has (fun i => renameTy Fin.castSucc (Γ i)) b C))) :
     erase (tapp (tabs b) A) = erase (subst (snoc tvar A) var b) ∧
@@ -647,7 +655,7 @@ theorem type_beta_preservation {A B b}
   obtain ⟨_,rfl,tb⟩ := typingParts.typeBeta_inv inversion (annotated_iff.mp t)
   exact type_beta Γ A (annotated_iff.mpr tb)
 
-/-- §4.3。`fix @A f` の展開は `f` の評価を要求しない。 -/
+/-- §4.3. Unfolding `fix @A f` does not demand evaluation of `f`. -/
 theorem unfold_fix (A : Ty WithST.ops n) (f : Tm WithST.ops n m)
     (t : Derives WithST.staticRules (.annotated (.has Γ f (arr A A)))) :
     let x := app (tapp Fix.fix A) f
@@ -698,8 +706,8 @@ variable (i : Fin (m+(D.active r k).cells)) (A : Ty WithST.ops (n+(D.regions+1))
     (heap : ∀ j, Derives WithST.staticRules (.annotated (.has (extendStore Γ (D.active r k) W)
       (h j) (W (j.castAdd D.cells)))))
 
-/-- §4.2 領域の終了、§4.3 `RunReturn`。局所宣言を `hide` で束縛するので、
-ヒープを破棄しても `u` が捕捉している位置の型付けと消去結果が保たれる。 -/
+/-- §4.2, region exit; §4.3, `RunReturn`. Binding local declarations with `hide` preserves typing
+of locations captured by `u` and the erasure even after discarding the heap. -/
 theorem run_return (B : Ty WithST.ops n) (u : Body WithST.ops n m L)
     (t : Derives WithST.staticRules (.annotated (.has Δ u (renameTy (Fin.castAdd (L).regions) B)))) :
     WithST.dyn.Step .eval
@@ -729,8 +737,8 @@ private theorem run_typed (B : Ty WithST.ops n) (e : Body WithST.ops n m L)
   .apply (.inr (.inr (.inl ⟨_,.inr (.inr (.inr
     ⟨n,m,Γ,.inr (.inr (.inl ⟨D,B,.inr ⟨r,k,W,h,e,⟨rfl⟩⟩⟩))⟩)),rfl⟩))) ps
 
-/-- §4.3 `RunStart`。型抽象の束縛変数を新しい状態型に具体化する。
-外側の結果型 `B` を一段弱化するので、新しい状態型は `B` に現れない。 -/
+/-- §4.3, `RunStart`. Instantiate the type abstraction's bound variable with a fresh state type.
+Weakening the outer result type `B` by one keeps the fresh state type out of `B`. -/
 theorem run_start (B : Ty WithST.ops n) (p : Tm WithST.ops n m)
     (t : Derives WithST.staticRules (.annotated (.has Γ p
       (all (st (tvar (Fin.last n)) (renameTy Fin.castSucc B)))))) :
@@ -783,8 +791,8 @@ theorem run_start (B : Ty WithST.ops n) (p : Tm WithST.ops n m)
       rw [typingParts.subst_rename,same,typingParts.subst_id] at inst
       exact annotated_iff.mpr inst
 
-/-- §4.2 文脈の再構成、§4.3 `RunStep`。内側の実行後のストア型を使い、
-外側では実行前と同じ `Γ` と `B` に戻る。内側のセル数は固定しない。 -/
+/-- §4.2, context reconstruction; §4.3, `RunStep`. Use the inner store type after execution and
+restore the original outer `Γ` and `B`. The inner cell count need not stay fixed. -/
 theorem run_step {s : Nat} {H : Heap 0} {a : Expr} (B : Ty WithST.ops n)
     (e : Body WithST.ops n m L)
     (step : WithST.dyn.Step (.exec r) (s,H,a) (next,⟨k,out ∘ h⟩,out e))
@@ -799,8 +807,8 @@ theorem run_step {s : Nat} {H : Heap 0} {a : Expr} (B : Ty WithST.ops n)
       (d := (next,⟨k,out ∘ h⟩,out e)) (.inr (.underRun r)) step
   · exact run_typed Γ W h B e ps
 
-/-- §4.2 の `K` の再構成。`f` は実行後の環境に弱化した継続。
-実行前のヒープ `H` と実行後のヒープの大きさは異なってよい。 -/
+/-- Reconstruct `K` in §4.2. `f` is the continuation weakened to the post-execution environment.
+The original heap `H` and final heap may differ in size. -/
 theorem bind_step {s : Nat} {H : Heap 0} {a : Expr}
     (B : Ty WithST.ops (n+(L).regions)) (e f : Body WithST.ops n m L)
     (tf : Derives WithST.staticRules (.annotated (.has Δ f (arr A (st ρ B)))))
@@ -825,7 +833,8 @@ theorem bind_step {s : Nat} {H : Heap 0} {a : Expr}
   | some j => exact ps (some j)
 
 include heap in
-/-- §4.3 `bind (pure u) f`。継続を `u` に適用し、各セルの導出をそのまま使う。 -/
+/-- §4.3, `bind (pure u) f`. Apply the continuation to `u` and reuse every cell derivation
+unchanged. -/
 theorem bind_pure (B : Ty WithST.ops (n+(L).regions)) (u f : Body WithST.ops n m L)
     (tu : Derives WithST.staticRules (.annotated (.has Δ u A)))
     (tf : Derives WithST.staticRules (.annotated (.has Δ f (arr A (st ρ B))))) :
@@ -848,9 +857,10 @@ local notation "L₁" => (D.active r (k+1))
 local notation "out₁" => (fun t : Body WithST.ops n m L₁ => Untyped.subst δ (resolve L₁ (erase t)))
 
 include heap in
-/-- §4.3（289–291 行）。`k` は現ヒープの外にある最初の番地。`W` と `h` の
-同じ位置に内容型と項を挿入する。終了済みの宣言の添字だけが一つずれる。
-最後の結論は `bind` の継続を含む任意の脇の項に対する §4.2 の弱化である。 -/
+/-- §4.3 (lines 289–291). `k` is the first address outside the current heap. Insert the content
+type and term at the same position in `W` and `h`. Only retired declaration indices shift by
+one. The last conclusion is weakening from §4.2 for any side term, including the continuation
+of `bind`. -/
 theorem newRef_step (x : Body WithST.ops n m L)
     (t : Derives WithST.staticRules (.annotated (.has Δ x A))) :
     let W' := Fin.addCases (motive := fun _ => Ty WithST.ops (n+(D.regions+1)))
@@ -926,8 +936,8 @@ theorem newRef_step (x : Body WithST.ops n m L)
       | cast j => simp only [h',old,snoc_castSucc]; exact keep (heap j)
 
 include ref heap in
-/-- §4.3 読出し。§4.4 の番地の証人で `get` を適用し、同じヒープと
-`pure (H(ℓ))` について、`run` が要求する全前提を再構成する。 -/
+/-- §4.3, read. Apply `get` with the address witness of §4.4 and reconstruct all premises required
+by `run` for the same heap and `pure (H(ℓ))`. -/
 theorem get_step :
     ∃ j : Fin k, out (var i) = loc r j.val ∧
       Derives WithST.staticRules (.annotated (.has Δ (h j) A)) ∧
@@ -948,8 +958,8 @@ theorem get_step :
     | some a => exact heap a
 
 include ref heap in
-/-- §4.3 書込み。`setST` は参照を返す。置換するのは当該番地の項だけで、
-全セルと結果項を同じ `W` の下で検査する。 -/
+/-- §4.3, write. `setST` returns the reference. Replace only the term at that address and check
+all cells and the result term under the same `W`. -/
 theorem set_step (x : Body WithST.ops n m L)
     (t : Derives WithST.staticRules (.annotated (.has Δ x A))) :
     ∃ j : Fin k, out (var i) = loc r j.val ∧
@@ -1001,7 +1011,7 @@ theorem subst_op {a b} (σ : Fin a → Term b) (p : Prim) :
 theorem sub_unit {p} (σ : Fin p → Ty WithST.ops n) : substTy σ unitTy = unitTy := by
   apply congrArg (Tree.node _); funext j; cases j
 
-/-- 場合分けでは、型消去後の判別対象だけを調べ、選んだ枝を評価せずに返す。 -/
+/-- Case analysis inspects only the erased scrutinee and returns the selected branch unevaluated. -/
 theorem unit_case {e x : Tm WithST.ops n m} {A}
     (v : close[e] = Erased.op .unitVal)
     (t : Derives WithST.staticRules (.annotated (.has Γ x A))) :
@@ -1024,7 +1034,7 @@ theorem bool_case {e x y : Tm WithST.ops n m} {A b}
   · exact ⟨s,ty⟩
   · exact ⟨s,tx⟩
 
-/-- 比較は領域番号と番地の両方を使い、ストアの内容には依存しない。 -/
+/-- Comparison uses both region ID and address, independently of store contents. -/
 theorem compare_step (Γ : Env WithST.ops n m) (s A : Ty WithST.ops n) {x y : Tm WithST.ops n m}
     {r i t j} (left : close[x] = loc r i) (right : close[y] = loc t j) :
     let b := ST.boolVal (E := WithST.ops) (n := n) (m := m) (r == t && i == j)
@@ -1051,7 +1061,7 @@ theorem close_seq {a b} (σ : Fin a → Term b) (x y : Tm WithST.ops n a) :
   apply congrArg (Tree.node _)
   funext j; cases j <;> erw [TwoLevel.lift_term_zero] <;> rfl
 
-/-- `seq` は最初の項の値だけを要求し、結果型は第2引数の型に一致する。 -/
+/-- `seq` demands a value only for the first term. The result type is the second argument's type. -/
 theorem seq_step {x y : Tm WithST.ops n m} {B}
     (v : WithST.dyn.Final .eval (next,close[x]))
     (ty : Derives WithST.staticRules (.annotated (.has Γ y B))) :
@@ -1080,7 +1090,8 @@ theorem set_typed (Γ : Env WithST.ops n m) (s A : Ty WithST.ops n) :
   simp only [typingParts.subst_arr,sub_stref,sub_st] at g
   exact g
 
-/-- 読出しの参照引数が位置に達すると、同じ内容型の内部操作に移る。 -/
+/-- When the reference argument of a read reaches a location, switch to the internal operation at
+the same content type. -/
 theorem read_step {s A ref r i}
     (t : Derives WithST.staticRules (.annotated (.has Γ ref (stref s A))))
     (addr : close[ref] = loc r i) :
@@ -1095,7 +1106,8 @@ theorem read_step {s A ref r i}
     exact .root (.inr (.read next r i))
   · exact annotated_iff.mpr (typingParts.appTy (get_typed Γ s A) (annotated_iff.mp t))
 
-/-- `setST` が返す参照を継続で受け取り、公開操作の結果を `()` とする。 -/
+/-- Receive the reference returned by `setST` in a continuation and return `()` from the public
+operation. -/
 theorem write_step {s A ref r i x}
     (t : Derives WithST.staticRules (.annotated (.has Γ ref (stref s A))))
     (addr : close[ref] = loc r i)
@@ -1131,8 +1143,8 @@ private theorem close_weaken (e : Tm WithST.ops n m) :
   rw [Untyped.subst_rename]
   exact congrArg (fun σ : Fin 0 → Term 1 => Untyped.subst σ (δ i)) (funext fun j => nomatch j)
 
-/-- 更新の二規則。正格な場合だけ、書込みの前に `seq` で `f x` を要求する。
-名前呼びなので、書込みに渡す `f x` も同じ変数の束縛の下に置く。 -/
+/-- Two update rules. Only strict update demands `f x` via `seq` before writing. Under call by
+name, put the `f x` passed to the write under the same variable binders too. -/
 theorem modify_step (strict : Bool) {s A ref f}
     (tr : Derives WithST.staticRules (.annotated (.has Γ ref (stref s A))))
     (tf : Derives WithST.staticRules (.annotated (.has Γ f (arr A A)))) :
@@ -1185,9 +1197,10 @@ end
 section
 variable {p m : Nat} {R : Expr → Ty WithST.ops p → Ty WithST.ops p → Prop}
 
-/-- §4.4。値の形を型ごとに記述する。多相な値ではどの型引数でも同じ形を保つ。
-関数値では、引数を加えても値になる場合に限り結果型の形を要求する。
-`R` は参照の形だけを調べる場合と、現領域の割当てを調べる場合で選び分ける。 -/
+/-- §4.4. Describe value shapes by type. Polymorphic values retain the same shape for any type
+argument. For functions require the result type's shape only if adding an argument still
+yields a value. Choose `R` according to whether we check only reference shape or also
+allocation in the current region. -/
 private inductive Canonical (R : Expr → Ty WithST.ops p → Ty WithST.ops p → Prop) :
     Expr → Ty WithST.ops p → Prop where
   | ref {e s A} : R e s A → Canonical R e (stref s A)
@@ -1296,7 +1309,7 @@ private theorem tracks {Γ : Env WithST.ops n m} {e A} {H : Ty WithST.ops p}
       rw [typingParts.subst_arr,typingParts.subst_arr,sub_st]
       exact .fn fun x _ => .fn fun y _ => .set x y
     all_goals try exact Bool.noConfusion (show false = true from he)
-    -- `hide` が束縛した状態型は外側の結果型に現れない。
+    -- The state type bound by `hide` cannot occur in the outer result type.
     let τ : Fin (n+D.regions) → Ty WithST.ops p := Fin.addCases σ (fun _ => H)
     have outer (B : Ty WithST.ops n) :
         substTy τ (renameTy (Fin.castAdd D.regions) B) = substTy σ B := by
@@ -1376,8 +1389,8 @@ theorem canonical_bool (ty : Derives WithST.staticRules (.annotated (.has Γ e b
   generalize Untyped.subst δ (erase e) = x at h ⊢
   cases h <;> first | exact ⟨_,rfl⟩ | cases eq
 
-/-- §4.4。`readSTRef` と `writeSTRef` は参照の照合が済むまで値ではない。
-実行に渡される値では、対応する内部操作だけが残る。 -/
+/-- §4.4. Neither `readSTRef` nor `writeSTRef` is a value until the reference has been matched.
+Only the corresponding internal operations remain in values passed to execution. -/
 theorem canonical_action {s A} (ty : Derives WithST.staticRules (.annotated (.has Γ e (st s A)))) :
     let x := Untyped.subst δ (erase e)
     (∃ u, x = Erased.ret u) ∨ (∃ u f, x = Erased.bindM u f) ∨
@@ -1394,8 +1407,9 @@ theorem canonical_action {s A} (ty : Derives WithST.staticRules (.annotated (.ha
 
 end
 
-/-- 状態型 `s` の参照値は、環境中の同じ型の位置を指す。`hide` の局所変数には
-`s` と異なる型を代入できるため、局所変数が結果の領域を決めることはない。 -/
+/-- A reference value with state type `s` points to a location of the same type in the
+environment. Since local variables of `hide` can be instantiated with types distinct from `s`,
+they cannot determine the result region. -/
 theorem canonical_region {Γ : Env WithST.ops n m} {δ : Fin m → Expr}
     {e : Tm WithST.ops n m} {s A r k}
     (name : Fin n → Nat)
@@ -1421,8 +1435,8 @@ theorem canonical_region {Γ : Env WithST.ops n m} {δ : Fin m → Expr}
   rw [typingParts.subst_id] at fact
   exact fact.cell addr rfl
 
-/-- §4.4。参照引数の消去結果が位置なら、型適用や終了済み領域の宣言を
-経由した場合も、現在のヒープに同じ内容型のセルが存在する。 -/
+/-- §4.4. If a reference argument erases to a location, the current heap contains a cell of the
+same content type, even through type applications or retired region declarations. -/
 theorem active_location {r : Nat} (Γ : Env WithST.ops n m)
     (W : StoreTy WithST.ops n (D.active r k)) (δ : Fin m → Expr)
     (refs : ∀ i, ∃ s A, Γ i = stref s A)
@@ -1470,7 +1484,7 @@ end
 section
 local notation "ι" => Signature.extendRight Runtime.ops
 
-/-- 消去後の型付けから、領域番号の上界と同じ型を持つ注釈付き項を取り出す。 -/
+/-- Extract a region ID bound and an annotated term of the same type from typing after erasure. -/
 theorem eval_ok {n e A} : OK WithST .eval (n,e) A ↔
     issued n e ∧ ∃ t : Closed WithST.ops, erase t = e ∧
       Derives WithST.staticRules (.annotated (.has Fin.elim0 t (ι A))) := by
@@ -1522,8 +1536,8 @@ private theorem ext_scheme (p : Prim) : ι (scheme (E := WithST.source) p) = sch
     apply congrArg (Tree.node _); funext j; cases j
   cases p <;> simp only [scheme,ea,Parts.extend_arr,es,er,eu,eb,ext_tvar]
 
-/-- 公開規則の導出を実行時構文に埋め込む。型適用では末尾の型変数への代入と
-構文の拡張を交換する。 -/
+/-- Embed public rule derivations into runtime syntax. For type application commute substitution
+for the last type variable with syntax extension. -/
 theorem annotate {m} {Γ : Env WithST.source n m} {e A}
     (h : Derives WithST.staticRules (.source (.has Γ e A))) :
     Derives WithST.staticRules (.annotated (.has (ι ∘ Γ) (ι e) (ι A))) := by
@@ -1559,8 +1573,8 @@ theorem beta_ok {n A b x T}
   rw [id,id] at step
   exact ⟨step,eval_ok.mpr ⟨(issued_step step h).2,_,rfl,ty⟩⟩
 
-/-- `.start` の公開項は一度だけ消去される。任意の途中構成を含む残りの
-有限列は `.eval` の型保存と進行性に帰着する。 -/
+/-- Erase a public term at `.start` only once. The remaining finite sequence, including arbitrary
+intermediate configurations, reduces to preservation and progress for `.eval`. -/
 theorem soundness_of_eval (h : SoundnessAt WithST .eval) : Soundness WithST := by
   obtain ⟨progress,preserve⟩ := (soundness_iff WithST .eval).mp h
   apply (soundness_iff WithST .start).mpr

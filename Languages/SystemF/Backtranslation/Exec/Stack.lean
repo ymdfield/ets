@@ -1,8 +1,8 @@
 import Languages.SystemF.Backtranslation.Eval.Outcome
 import Languages.SystemF.Backtranslation.Heap.Actions
 
-/-! `bind` の左側を実行中の継続。先頭の関数が次の返却値を受け取り、
-残りの列がその関数の返すアクションを実行する。 -/
+/-! Continuations while executing the left operand of `bind`. The first function receives the next
+return value; the remaining sequence executes the action it returns. -/
 namespace Languages.SystemF.WithST.NoStrict.Replay
 open ETS ETS.Binding ST.Erased
 local infixl:70 " ◃ " => Untyped.app

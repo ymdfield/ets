@@ -1,7 +1,7 @@
 import Languages.SystemFC.Safety.Substitution.Evidence
 
-/-! 付録 E.1 の規則の優先順位。型定数の引数列を処理できる場合には
-通常の適用の規則を使えない。phantom の両端は証拠の一意性から定まる。 -/
+/-! Rule priority in Appendix E.1. Ordinary application is unavailable when the type constant
+argument rule applies. Evidence uniqueness determines both phantom endpoints. -/
 namespace Languages.SystemFC.Base
 open ETS ETS.Binding Role
 variable {E : Syntax} [Decl E E] {D : IC (Judgment E)} {g : Parameter E} {n u m p l : Nat} {Γ : Env E n u m}

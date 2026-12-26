@@ -1,7 +1,8 @@
 import ExtensibleTypeSystem.Libraries.Mode
 
-/-! 未完了の穴を含む評価文脈から、長さと記録を保って評価区間を取り出す。
-言語側で示すのは、各フレームが未完了性を保ち、外側の一歩を反転できることである。 -/
+/-! Extract an evaluation segment from an evaluation context with an unfinished hole, preserving
+length and trace. The language must show that each frame preserves unfinishedness and permits
+inversion of an outer step. -/
 namespace ETS.Dynamics
 variable {D : Dynamics} {A : Type} {record : ∀ i, D.Config i → D.Config i → A → A}
   (pending : ∀ i, D.Config i → Prop)
@@ -24,7 +25,7 @@ private theorem descend (E : Ctx D.Frame i j) (no : pending i x) :
     obtain ⟨_,u,rfl⟩ := ih.2 _ s
     exact ⟨_,u,rfl⟩
 
-/-- 未完了を要求するのは真の接頭列だけであり、区間の末尾では完了してもよい。 -/
+/-- Only proper prefixes must remain unfinished. The segment may finish at its endpoint. -/
 theorem Segment.context_iff {n : Nat} (E : Ctx D.Frame i j)
     (no : ∀ l, l < n → ∀ y c, D.Segment record i l x a y c → pending i y) :
     D.Segment record j n (inside E x) a z b ↔

@@ -1,8 +1,8 @@
 import Languages.SystemFC.LocalState.Preservation.EvalRoot
 import Languages.SystemFC.Safety.Constructors.KPush
 
-/-! `sKPush` が選ぶ任意の lifting の証拠を検査する。phantom の場合は
-代入像の証拠の両端を使う。型束縛子を越えるとき、領域名は改名されない。 -/
+/-! Check any lifting evidence chosen by `sKPush`. In the phantom case use both endpoints of the
+substitution image's evidence. Crossing a type binder does not rename regions. -/
 namespace Languages.SystemFC.WithST
 open ETS ETS.Binding Languages.SystemFC.ST ST.Runtime
 variable {g : WithPrelude source} {n u m p b c d : Nat} {w : World ops}

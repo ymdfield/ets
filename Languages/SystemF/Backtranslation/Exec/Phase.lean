@@ -1,7 +1,7 @@
 import Languages.SystemF.Backtranslation.Exec.Event
 
-/-! ヒープ操作の間で行う計算。`bind` の左辺へは項の大きさに関する
-帰納法で降り、通常評価と継続の呼出しでは両側の歩数を一つずつ消費する。 -/
+/-! Computation between heap operations. Descend into the left operand of `bind` by induction on
+term size. Ordinary evaluation and continuation calls each consume one step per side. -/
 namespace Languages.SystemF.WithST.NoStrict.Replay
 open ETS ETS.Binding ST.Erased
 local infixl:70 " ◃ " => Untyped.app
