@@ -139,38 +139,12 @@ private theorem root_unique {x y z : Config i} (s : Root i x y) (t : Root i x z)
       have h := congrArg unpack e
       simp only [unpack_con,Prod.mk.injEq,List.reverse_inj] at h
       cases ks.property h.1
-      have eq : xs = ys := by
-        funext p
-        have he := congrArg (fun l : List Expr => l[p.val]?) h.2
-        simpa [List.getElem?_ofFn,p.isLt] using he
+      have eq : xs = ys := eq_of_heq (Binding.ofFn_inj h.2).2
       cases eq; rfl
   case get | set =>
     generalize e : Fin.val _ = a at t
     cases t <;> cases Fin.ext e <;> rfl
   all_goals cases t <;> rfl
-
-private theorem root_only {i : dyn.Mode} {x y z : dyn.Config i}
-    (h : Root i x y) (t : dyn.Step i x z) : y = z := by
-  cases t with
-  | root r => exact root_unique h r
-  | under f s => exact (pending s (root_focus h _ (frame_focus f (pending s)))).elim
-
-private theorem step_inside {j : dyn.Mode} {w z : dyn.Config j}
-    (f : Frame i j) {x : Config i} (p : ¬ Ready i x) (s : dyn.Step j w z)
-    (eq : focus j w = some ⟨i,f,x⟩) : ∃ y, dyn.Step i x y ∧ z = fill f y := by
-  cases s with
-  | root r => exact (p (root_focus r _ eq)).elim
-  | under g t =>
-    cases (frame_focus g (pending t)).symm.trans eq
-    exact ⟨_,t,rfl⟩
-
-theorem step_unique {i : dyn.Mode} {x y z : dyn.Config i}
-    (s : dyn.Step i x y) (t : dyn.Step i x z) : y = z := by
-  induction s with
-  | root r => exact root_only r t
-  | under f s ih =>
-    obtain ⟨_,u,rfl⟩ := step_inside f (pending s) t (frame_focus f (pending s))
-    exact congrArg (fill f) (ih u)
 
 private theorem invert {j : dyn.Mode} (f : Frame i j) {x : Config i} {w z : dyn.Config j}
     (p : ¬ Ready i x) (s : dyn.Tick record j w a z b) (eq : focus j w = some ⟨i,f,x⟩) :
@@ -181,6 +155,12 @@ private theorem invert {j : dyn.Mode} (f : Frame i j) {x : Config i} {w z : dyn.
     have e := (frame_focus g (pending t.step)).symm.trans eq
     cases e
     exact ⟨_,t,rfl⟩
+
+theorem step_unique {i : dyn.Mode} {x y z : dyn.Config i}
+    (s : dyn.Step i x y) (t : dyn.Step i x z) : y = z :=
+  (Dynamics.Tick.unique (D := dyn) (fun i x => ¬ Ready i x)
+    (fun f p u => invert f p u (frame_focus f p)) pending root_unique
+    (fun f p r => p (root_focus r _ (frame_focus f p))) s.tick t.tick).1
 
 local notation "inside" => plug (Frame := Frame) (C := Config) fill
 variable {x : Config .eval} {z : Config j} {n : Nat}

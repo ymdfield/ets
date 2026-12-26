@@ -28,7 +28,7 @@ theorem Safe.inside (f : Demand.Frame i j) (h : Safe j (Demand.wrap f a)) : Safe
   obtain ⟨go,ok⟩ := h (s.under f)
   refine ⟨fun no => ?_,fun t => ok (.under f t)⟩
   obtain ⟨_,step⟩ := go (Demand.wrap_pending f no)
-  obtain ⟨_,u,_⟩ := Demand.invert f (Demand.tick_of_step step) no
+  obtain ⟨_,u,_⟩ := Demand.invert f step.tick no
   exact ⟨_,u.step⟩
 
 theorem Safe.root (h : Safe i a) (no : Demand.ready i a = false)

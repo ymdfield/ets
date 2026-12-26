@@ -112,14 +112,4 @@ theorem issued_step {i : WithST.dyn.Mode} {x y : WithST.dyn.Config i}
         · cases a
     · exact frame_issued f ih ok
 
-theorem issued_steps {i : WithST.dyn.Mode} {x y : WithST.dyn.Config i}
-    (steps : WithST.dyn.Steps i x y) (ok : Issued i x) :
-    supply i x ≤ supply i y ∧ Issued i y := by
-  induction steps with
-  | refl => exact ⟨Nat.le_refl _,ok⟩
-  | cons step _ ih =>
-    obtain ⟨le,h⟩ := issued_step step ok
-    obtain ⟨le',h'⟩ := ih h
-    exact ⟨Nat.le_trans le le',h'⟩
-
 end Languages.SystemF.WithST

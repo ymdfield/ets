@@ -57,13 +57,6 @@ private theorem replaceStack {i} {a : ST.Config ops i} (s : Stacked g w i a) :
 variable (wf : PreservationReq g)
 include wf
 
-private theorem preserveContext {i j} (E : Ctx (Frames g) i j)
-    {a b : ST.Config ops i} (p : Active i a ∧ Pres g w w i a b) :
-    Active j (enclose E (w,a)).2 ∧ Pres g w w j (enclose E (w,a)).2 (enclose E (w,b)).2 := by
-  induction E with
-  | hole => exact p
-  | wrap f _ ih => exact presFrame wf f ih
-
 /-- Any heap with the same sequence of cell types may replace the original. Replacement is not a
 reduction step. -/
 theorem replace_heap {T} {h : Heap ops n 0 0} {e : Tm ops n 0 0}
@@ -76,17 +69,9 @@ theorem replace_heap {T} {h : Heap ops n 0 0} {e : Tm ops n 0 0}
     intro A heap t s
     exact ⟨.same,replaceStack s ys (fun i => (cells i).2),
       ⟨heap.1,heap.2.1,fun i => (cells i).1⟩,sameStores,t⟩
-  have a := (preserveContext wf E (w := w) (a := (h,e)) (b := (⟨h.1,h.2.1,ys⟩,e))
-    ⟨trivial,p⟩).2 (T := T)
   obtain ⟨s,t⟩ := ok_iff.mp ok
-  apply ok_iff.mpr
-  change Stacked g (enclose E (w,h,e)).1 (.inl .top) _ at s
-  rw [context_world] at s
-  obtain ⟨b,k⟩ := a t s
-  refine ⟨?_,k⟩
-  change Stacked g (enclose E (w,⟨h.1,h.2.1,ys⟩,e)).1 (.inl .top) _
-  rw [context_world]
-  exact b
+  exact ok_iff.mpr ((preserveContext wf E (a := (w,h,e)) (b := (w,⟨h.1,h.2.1,ys⟩,e))
+    ⟨trivial,p⟩).2 t s)
 
 open Languages.SystemFC.WithST.Erased
 local notation "inside" => ETS.plug (Frame := Erased.Frame) (C := Erased.Config) Erased.fill

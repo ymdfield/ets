@@ -49,7 +49,7 @@ theorem fix_inv {n m} {Γ : Env Fix.ops n m} {A} (h : parts.Has Γ Fix.fix A) : 
 
 theorem tapp_fix_inv {n m} {Γ : Env Fix.ops n m} {A T} (h : parts.Has Γ (tapp Fix.fix A) T) :
     T = arr (arr A A) A := by
-  obtain ⟨_,rfl,hf⟩ := parts.tapp_inv compat.inv h
+  obtain ⟨_,rfl,hf⟩ := parts.premises compat.inv h (fun z => z)
   cases congrFun (eq_of_heq (Tree.node.inj (fix_inv hf)).2) ()
   unfold Parts.inst
   rw [parts.subst_arr,parts.subst_arr]
@@ -81,7 +81,7 @@ theorem guarantees : Progress WithFix ∧ Preservation WithFix := by
   cases root with
   | unfoldFix A f =>
     intro T h
-    obtain ⟨_,fn,arg⟩ := parts.app_inv compat.inv h
+    obtain ⟨_,fn,arg⟩ := parts.premises compat.inv h (fun z => z)
     have eq := eq_of_heq (Tree.node.inj (tapp_fix_inv fn)).2
     cases congrFun eq true
     cases congrFun eq false

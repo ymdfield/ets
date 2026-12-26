@@ -8,15 +8,15 @@ Start with [ExtensibleTypeSystem](ExtensibleTypeSystem.lean), or import just [Co
 - [ReductionSemantics](ExtensibleTypeSystem/Core/ReductionSemantics.lean): Evaluation contexts, dynamics, single steps and finite executions, `step_iff`
 - [Language](ExtensibleTypeSystem/Core/Language.lean): Connecting static judgments to configurations
 - [Safety](ExtensibleTypeSystem/Core/Safety.lean): Statements and general theorems for progress, preservation and soundness
-- [Container](ExtensibleTypeSystem/Libraries/Container.lean): Empty rules, rules without premises, position-dependent premises, sums and injection paths
-- [Binding](ExtensibleTypeSystem/Libraries/Binding.lean): Appending to environments with `snoc`, scoped syntax, renaming, weakening, simultaneous substitution, identity and composition laws
+- [Container](ExtensibleTypeSystem/Libraries/Container.lean): Empty rules, rules without premises, position-dependent premises and sums
+- [Binding](ExtensibleTypeSystem/Libraries/Binding.lean): Appending to environments with `snoc`, scoped syntax, renaming, weakening and simultaneous substitution
 - [Scoped](ExtensibleTypeSystem/Libraries/Scoped.lean): Scopes by category, syntax signatures and injection paths, identity and composition laws for environment operations, syntax extension
 - [Visibility](ExtensibleTypeSystem/Libraries/Visibility.lean): Scopes from a variable visibility relation, six laws for renaming and simultaneous substitution
 - [TwoLevel](ExtensibleTypeSystem/Libraries/TwoLevel.lean): Six laws for renaming and simultaneous substitution in two-level type and term syntax, commutation with syntax extension
-- [Mode](ExtensibleTypeSystem/Libraries/Mode.lean): Semantic components `Fragment`, embedding evaluation judgments, evaluation context `Segments`, convergence and cycles, root observations `Dynamics.traces` and finite sequences `Dynamics.Segment`
+- [Mode](ExtensibleTypeSystem/Libraries/Mode.lean): Semantic components `Fragment`, embedding evaluation judgments, evaluation context `Segments`, induction on convergence, cycles, root observations `Dynamics.traces` and finite sequences `Dynamics.Segment`
 - [Composition](ExtensibleTypeSystem/Libraries/Composition.lean): Induction and inversion for mixed derivations, progress for eliminators, composing preservation for root rules and frames, propositions for language families
 - [Diamond](ExtensibleTypeSystem/Libraries/Diamond.lean): Confluence of the transitive closure from the local diamond property
-- [Noninterference](ExtensibleTypeSystem/Libraries/Noninterference.lean): Noninterference of traced evaluation segments shared by System F and System FC
+- [Noninterference](ExtensibleTypeSystem/Libraries/Noninterference.lean): Uniqueness of observed steps and noninterference of traced evaluation segments in System F and System FC
 - [Simulation](ExtensibleTypeSystem/Libraries/Simulation.lean): One-step simulation preserving the ID correspondence, preservation and reflection of convergence
 - [Fresh](ExtensibleTypeSystem/Libraries/Fresh.lean): Partial bijections on IDs issued in generation order
 - [Projection](ExtensibleTypeSystem/Libraries/Projection.lean): Projection to deterministic evaluation, reconstruction of finite sequences, convergence correspondence
@@ -47,15 +47,14 @@ Start with [Languages](Languages.lean).
 #### Type safety and isolation (Theorem 1)
 
 - [Safety/Base](Languages/SystemF/Safety/Base.lean), [Fix](Languages/SystemF/Safety/Fix.lean): Progress, preservation and soundness for base rules and the polymorphic fixed point
-- [Issued](Languages/SystemF/Safety/Issued.lean), [Demand](Languages/SystemF/Safety/Demand.lean): Region ID bounds, step uniqueness, evaluation demand trees
-- [Store](Languages/SystemF/Safety/Store.lean), [Value](Languages/SystemF/Safety/Value.lean): Store operations, guarantees for type erasure and instrumented evaluation, value instantiation
+- [Issued](Languages/SystemF/Safety/Issued.lean), [Demand](Languages/SystemF/Safety/Demand.lean): Region ID bounds, evaluation positions and step uniqueness
+- [Store](Languages/SystemF/Safety/Store.lean), [Value](Languages/SystemF/Safety/Value.lean): Store typing, statements of safety and compatibility for instrumented evaluation, value instantiation
 - [Progress](Languages/SystemF/Safety/Progress.lean): Type safety of `WithST` and isolation of reads and writes in finite executions
-- [Restore](Languages/SystemF/Safety/Restore.lean), [Stuck](Languages/SystemF/Safety/Stuck.lean): Reconstructing instrumented derivations from final and stuck configurations
 
 #### Observations and local computations (Theorem 2)
 
 - [Observation/Context](Languages/SystemF/Observation/Context.lean): Contextual equivalence in both languages, substitution into observation contexts, statements of Theorem 3 and Corollary 4
-- [Observation/Fix](Languages/SystemF/Observation/Fix.lean), [Unit](Languages/SystemF/Observation/Unit.lean): Determinism of `WithFix`, closing substitutions and β-reduction, unit observations and convergence after type erasure
+- [Observation/Fix](Languages/SystemF/Observation/Fix.lean), [Unit](Languages/SystemF/Observation/Unit.lean): Determinism of `WithFix`, β-reduction under closing substitutions, open-term head evaluation shared with the counterexample, and unit observations after type erasure
 - [LocalState/Operations](Languages/SystemF/LocalState/Operations.lean), [Noninterference](Languages/SystemF/LocalState/Noninterference.lean): Typing public operations, evaluation sequences of local computations, noninterference
 - [RegionRelation](Languages/SystemF/LocalState/RegionRelation.lean), [RegionStep](Languages/SystemF/LocalState/RegionStep.lean): Region ID correspondence, preservation under substitution and evaluation steps
 - [Equivalence](Languages/SystemF/LocalState/Equivalence.lean), [Laws](Languages/SystemF/LocalState/Laws.lean): Independence of the initial region ID and two contextual equivalences
@@ -201,7 +200,7 @@ Start with [Languages](Languages.lean).
 - [Overlap](Languages/SystemFC/LocalState/Preservation/Overlap.lean): Competing paths in reference matching, execution judgments and ordinary evaluation
 - [Ordinary](Languages/SystemFC/LocalState/Preservation/Ordinary.lean): Execution paths inside casts and preservation for all root rules
 - [Frames](Languages/SystemFC/LocalState/Preservation/Frames.lean): FC evaluation frames, reconstruction of regions and continuations
-- [AtStart](Languages/SystemFC/LocalState/Preservation/AtStart.lean): One-step preservation at the initial judgment
+- [AtStart](Languages/SystemFC/LocalState/Preservation/AtStart.lean): Preservation under evaluation contexts for initial steps and heap replacement
 
 ##### `Progress`: Canonical forms and progress
 

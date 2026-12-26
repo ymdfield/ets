@@ -16,13 +16,6 @@ private theorem stop {x y : State} (v : dyn.Final .eval x) (s : dyn.Step .eval x
 private theorem evalStep : Simulation dyn supply term weight (fun W => Rel W) .eval :=
   fun s ok t => simulate s ok t
 
-private theorem normal_final {x : dyn.Config .eval}
-    (p : Normal .eval x) (h : dyn.Converges .eval x) : Ready .eval x := by
-  obtain ⟨_,steps,v⟩ := h
-  cases steps with
-  | refl => exact final_iff.mp v
-  | cons s _ => exact (p s).elim
-
 theorem convergence {n m : Nat} {x y : Expr} (r : Rel Fresh.empty x y) :
     Converges n x ↔ Converges m y := by
   constructor
@@ -33,7 +26,9 @@ theorem convergence {n m : Nat} {x y : Expr} (r : Rel Fresh.empty x y) :
     by_cases p : ∃ z, dyn.Step .eval (k,e) z
     · exact .inr p
     · have stuck : Normal .eval (k,e) := fun _ s => p ⟨_,s⟩
-      exact .inl (final_iff.mpr (stuck.value t (normal_final (stuck.reflect ok t) h)))
+      rcases h.progress with v | ⟨_,s⟩
+      · exact .inl (final_iff.mpr (stuck.value t (final_iff.mp v)))
+      · exact (stuck.reflect ok t s).elim
 
 def Contextual (x y : Expr) := ∀ C : Term 1, Public C →
   ∀ n m, Converges n (C.subst (fun _ => x)) ↔ Converges m (C.subst (fun _ => y))

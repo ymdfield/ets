@@ -165,17 +165,6 @@ theorem erase_rename {p q} (f : Fin n → Fin p) (g : Fin m → Fin q) (e : Tm W
     erase (rename f g e) = Untyped.rename g (erase e) :=
   project_rename e (v := fun _ => p) (fun _ => f) g
 
-theorem liftTypes {u v : TwoLevel.Counts Unit} {m : Nat}
-    (σ : TwoLevel.Images syntaxST u v) (k : TwoLevel.Counts Unit) (l : Nat) :
-    (TwoLevel.sub syntaxST).lift (γ := (u,m)) (δ := (v,m)) (.term k l)
-      (σ,TwoLevel.var syntaxST) = (TwoLevel.up syntaxST k σ,TwoLevel.var syntaxST) := by
-  apply Prod.ext
-  · rfl
-  · funext i
-    cases i using Fin.addCases <;>
-      simp only [TwoLevel.scopes,TwoLevel.sub,Fin.addCases_left,Fin.addCases_right,
-        TwoLevel.rename_var]
-
 private theorem subst_resolve {q} (D : Runtime.Scope) (s : Fin m → Term q) (x : Term (m+D.cells)) :
     Untyped.subst s (resolve D x) = resolve D (Untyped.subst (Untyped.liftSub D.cells s) x) := by
   unfold resolve

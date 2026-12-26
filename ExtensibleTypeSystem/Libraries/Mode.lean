@@ -151,34 +151,35 @@ theorem Steps.under (f : D.Frame i j) (h : D.Steps i x y) :
   | refl => exact .refl
   | cons s _ ih => exact .cons (.under f s) ih
 
-theorem Steps.context (E : Ctx D.Frame i j) (h : D.Steps i x y) :
-    D.Steps j (plug (C := D.Config) (Frame := D.Frame) D.fill E x)
-      (plug (C := D.Config) (Frame := D.Frame) D.fill E y) := by
-  induction E with
-  | hole => exact h
-  | wrap f _ ih => exact ih.under f
+theorem Converges.progress (h : D.Converges i x) : D.CanProgress i x := by
+  obtain ⟨_,s,v⟩ := h
+  cases s with
+  | refl => exact .inl v
+  | cons a _ => exact .inr ⟨_,a⟩
 
-/-- Induction on converging configurations under deterministic evaluation. After the first step,
-the induction hypothesis applies even after any further finite segment. -/
+/-- A converging configuration admits induction over every nonempty reduction prefix.
+The caller chooses the first step, which need not come from the convergence witness. -/
 theorem Converges.induct {P : D.Config i → Prop}
     (unique : ∀ {a b c}, D.Step i a b → D.Step i a c → b = c)
     (stop : ∀ {a b}, D.Final i a → D.Step i a b → False)
-    (last : ∀ x, D.Final i x → P x)
-    (next : ∀ x y, D.Step i x y → (∀ z, D.Steps i y z → P z) → P x)
+    (next : ∀ x, D.Converges i x →
+      (∀ {first}, D.Step i x first → ∀ {last}, D.Steps i first last → P last) → P x)
     (h : D.Converges i x) : P x := by
   obtain ⟨y,s,v⟩ := h
   suffices ∀ z, D.Steps i x z → P z from this x .refl
   induction s with
   | refl =>
-    intro z t
-    cases t with
-    | refl => exact last _ v
-    | cons a _ => exact False.elim (stop v a)
-  | cons a _ ih =>
-    intro z t
-    cases t with
-    | refl => exact next _ _ a (ih v)
-    | cons b r => cases unique a b; exact ih v _ r
+    rintro _ (_ | ⟨a,_⟩)
+    · exact next _ ⟨_,.refl,v⟩ fun a => (stop v a).elim
+    · exact (stop v a).elim
+  | cons a s ih =>
+    have tail := ih v
+    rintro _ (_ | ⟨b,r⟩)
+    · apply next _ ⟨_,.cons a s,v⟩
+      intro _ b _ r
+      cases unique a b
+      exact tail _ r
+    · cases unique a b; exact tail _ r
 
 theorem Steps.converges_iff
     (unique : ∀ {a b c}, D.Step i a b → D.Step i a c → b = c)
@@ -208,16 +209,11 @@ theorem Cycles.diverges
     (unique : ∀ {a b c}, D.Step i a b → D.Step i a c → b = c)
     (stop : ∀ {a b}, D.Final i a → D.Step i a b → False)
     (h : D.Cycles i x) : ¬ D.Converges i x := by
-  rintro ⟨z,t,v⟩
-  induction t with
-  | refl => obtain ⟨_,s,_⟩ := h; exact stop v s
-  | cons u _ ih =>
-    obtain ⟨_,s,k⟩ := h
-    cases unique u s
-    refine ih ?_ v
-    cases k with
-    | refl => exact ⟨_,u,.refl⟩
-    | cons s t => exact ⟨_,s,t.trans (.cons u .refl)⟩
+  intro c
+  refine Converges.induct (P := fun x => ¬ D.Cycles i x) unique stop ?_ c h
+  intro x _ ih loop
+  obtain ⟨_,s,k⟩ := loop
+  exact ih s k ⟨_,s,k⟩
 
 variable (D : Dynamics) {A : Type} (record : ∀ i, D.Config i → D.Config i → A → A)
 
@@ -246,12 +242,6 @@ theorem Segment.steps (s : D.Segment record i n x a y b) : D.Steps i x y := by
   | nil => exact .refl
   | cons t _ ih => exact .cons t.step ih
 
-theorem Segment.snoc (h : D.Segment record i n x a y b) (t : D.Tick record i y b z c) :
-    D.Segment record i (n+1) x a z c := by
-  induction h with
-  | nil => exact .cons t .nil
-  | cons u _ ih => exact .cons u (ih t)
-
 theorem Segment.zero (h : D.Segment record i 0 x a y b) : x = y ∧ a = b := by
   cases h
   exact ⟨rfl,rfl⟩
@@ -274,12 +264,6 @@ theorem Segment.context {j : D.Mode} (E : Ctx D.Frame i j) (s : D.Segment record
   | hole => exact s
   | wrap f _ ih => exact ih.under f
 
-theorem Segment.append {m} (h : D.Segment record i n x a y b)
-    (t : D.Segment record i m y b z c) : D.Segment record i (n+m) x a z c := by
-  induction h with
-  | nil => rw [Nat.zero_add]; exact t
-  | cons u _ ih => rw [Nat.succ_add]; exact .cons u (ih t)
-
 theorem Tick.context {j : D.Mode} (E : Ctx D.Frame i j) (r : D.root i x y) :
     D.Tick record j (plug (Frame := D.Frame) (C := D.Config) D.fill E x) a
       (plug (Frame := D.Frame) (C := D.Config) D.fill E y) (record i x y a) := by
@@ -287,42 +271,5 @@ theorem Tick.context {j : D.Mode} (E : Ctx D.Frame i j) (r : D.root i x y) :
   | hole => exact .root r
   | wrap f _ ih => exact .under f ih
 
-theorem segment_of_traces {p : D.Config i × A} (h : Derives (D.traces record i x a) p) :
-    ∃ n, D.Segment record i n x a p.1 p.2 := by
-  induction h with
-  | apply s _ ih =>
-    rcases s with eq | ⟨j,E,u,v,⟨r⟩,b,eq⟩
-    · cases eq.down
-      exact ⟨0,.nil⟩
-    · cases eq.down
-      obtain ⟨n,h⟩ := ih (0 : Fin 1)
-      exact ⟨n+1,h.snoc (.context E r)⟩
-
-private theorem Tick.decompose (t : D.Tick record i x a y b) :
-    ∃ j, ∃ (E : Ctx D.Frame j i) (u v : D.Config j), D.root j u v ∧
-      x = plug (Frame := D.Frame) (C := D.Config) D.fill E u ∧
-      y = plug (Frame := D.Frame) (C := D.Config) D.fill E v ∧ b = record j u v a := by
-  induction t with
-  | root r => exact ⟨_,.hole,_,_,r,rfl,rfl,rfl⟩
-  | under f _ ih =>
-    obtain ⟨_,E,_,_,r,rfl,rfl,rfl⟩ := ih
-    exact ⟨_,.wrap f E,_,_,r,rfl,rfl,rfl⟩
-
-theorem Segment.traces (s : D.Segment record i n x a y b) :
-    Derives (D.traces record i x a) (y,b) := by
-  suffices ∀ z c, Derives (D.traces record i z c) (x,a) →
-      Derives (D.traces record i z c) (y,b) from
-    this x a (.apply (.inl ⟨rfl⟩) (fun p => Fin.elim0 p))
-  induction s with
-  | nil => exact fun _ _ h => h
-  | cons t _ ih =>
-    intro z c h
-    obtain ⟨j,E,u,v,r,rfl,rfl,rfl⟩ := t.decompose
-    apply ih z c
-    refine .apply (.inr ⟨j,E,u,v,⟨r⟩,_,⟨rfl⟩⟩) ?_
-    intro p
-    change Fin 1 at p
-    rw [Subsingleton.elim p 0]
-    exact h
 end Dynamics
 end ETS

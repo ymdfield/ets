@@ -235,14 +235,6 @@ theorem kindSubst (h : Holds g (.kind Γ A k)) (ok : Holds g (.valid Δ))
     simp only [up,Env.types,snoc_castSucc]
     exact kindRename (map i) (validTy ok l) Fin.castSucc (fun j => snoc_castSucc _ _ j)
 
-theorem kindInst {T} (h : Holds g (.kind (.ty Γ l) T k)) (a : Holds g (.kind Γ A l)) :
-    Holds g (.kind Γ (substTy (snoc tvar A) T) k) := by
-  apply kindSubst h (validOfKind a)
-  intro i
-  cases i using Fin.lastCases with
-  | last => simp only [Env.types,snoc_last]; exact a
-  | cast i => simp only [Env.types,snoc_castSucc]; exact kindVar (validOfKind a) i
-
 theorem typeContextSucc {E : Syntax} (ks : Fin (n+1) → Kind) :
     typeContext (E := E) ks =
       .ty (typeContext (fun i : Fin n => ks i.castSucc)) (ks (Fin.last n)) := by

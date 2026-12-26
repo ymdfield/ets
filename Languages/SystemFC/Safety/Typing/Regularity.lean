@@ -169,12 +169,6 @@ theorem coRegular (wf : PreservationReq g) {γ} (h : Holds g (.coEq Γ γ r A B)
     ∃ k, Holds g (.kind Γ A k) ∧ Holds g (.kind Γ B k) := by
   exact (IC.Cases.sum (RegularCoCases (D := (Base g).staticRules) wf) .empty).derive h
 
-/-- Lemma 24. Specify the common kind of both sides in an equality type. -/
-theorem coPropKind (wf : PreservationReq g) {γ} (h : Holds g (.coEq Γ γ r A B)) :
-    ∃ k, Holds g (.kind Γ (propTy k r A B) star) := by
-  obtain ⟨k,a,b⟩ := coRegular wf h
-  exact ⟨k,kindApp (kindApp (kindConst (rs := [r,r]) (validOfKind a) rfl) a) b⟩
-
 theorem termRegular (wf : PreservationReq g) {e} (h : Holds g (.has Γ e A)) :
     Holds g (.kind Γ A star) := by
   exact (IC.Cases.sum (RegularTermCases (D := (Base g).staticRules) wf (coRegular wf)) .empty).derive h

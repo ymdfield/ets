@@ -148,18 +148,4 @@ theorem compareRefs_spec {a b x y i j r w r' w'}
   exact Choice.before (h.trans ((left c).trans (t.trans ((right d).trans (v j r' w')))))
     (equalNumber_spec hi hj)
 
-/-- The comparison root rule selects the same branch as the back-translation comparing addresses
-alone. -/
-theorem comparison {z : State} {A next r i t j} {x y a b rd wr rd' wr'}
-    (E : Ctx WithST.dyn.Frame .eval .eval)
-    (ok : OK WithST .eval z A)
-    (steps : WithST.dyn.Steps .eval z
-      (plug (C := WithST.dyn.Config) (Frame := WithST.dyn.Frame) WithST.dyn.fill E
-        (next,eqSTRef (loc r i) (loc t j))))
-    (left : Fields x a rd wr) (right : Fields y b rd' wr')
-    (hi : Numeral i a) (hj : Numeral j b) :
-    Choice (r == t && i == j) (WithFix.erase compareRefs ◃ x ◃ y) := by
-  rw [comparison_isolated E ok steps,beq_self_eq_true,Bool.true_and]
-  exact compareRefs_spec left right hi hj
-
 end Languages.SystemF.WithST.NoStrict

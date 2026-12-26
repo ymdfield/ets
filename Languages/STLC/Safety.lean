@@ -26,29 +26,19 @@ structure Compatible : Prop where
 
 variable {m : Nat} {Γ : Env S.E m} {e x : Tm S.E m} {A B : Ty S.E}
 
-theorem app_inv (inv : S.Inversion) (h : S.Has Γ (app e x) B) :
-    ∃ A, S.Has Γ e (arr A B) ∧ S.Has Γ x A := by
-  obtain ⟨⟨r, eq⟩, ps⟩ := IC.invert (foreign := S.Foreign) inv h (fun h => h)
-  cases r <;> obtain ⟨eq⟩ := eq <;> obtain ⟨rfl, heq, teq, aeq⟩ := Judgment.has.inj eq <;> cases heq <;> cases aeq
-  all_goals
-    have s := Tree.node.inj (eq_of_heq teq)
-    cases s.1
-  have c := eq_of_heq s.2
-  cases congrFun c true
-  cases congrFun c false
-  exact ⟨_, ps (0 : Fin 2), ps (1 : Fin 2)⟩
-
-theorem lam_inv (inv : S.Inversion) {b} (h : S.Has Γ (lam A b) B) :
-    ∃ C, B = arr A C ∧ S.Has (snoc Γ A) b C := by
-  obtain ⟨⟨r, eq⟩, ps⟩ := IC.invert (foreign := S.Foreign) inv h (fun h => h)
-  cases r <;> obtain ⟨eq⟩ := eq <;> obtain ⟨rfl, heq, teq, aeq⟩ := Judgment.has.inj eq <;> cases heq <;> cases aeq
-  all_goals
-    have s := Tree.node.inj (eq_of_heq teq)
-    cases s.1
-  have c := eq_of_heq s.2
-  cases congrFun c true
-  cases congrFun c false
-  exact ⟨_, rfl, ps (0 : Fin 1)⟩
+/-- Read the premises of the final base rule directly from the children of its conclusion.
+Extension rules with a base conclusion supply the same premises through `Inversion`. -/
+private theorem premises (inv : S.Inversion) (h : S.Has Γ e B) (base : ¬ S.Foreign (.has Γ e B)) :
+    match e with
+    | .node (.inr (.inl .app)) c => ∃ A, S.Has Γ (c true) (arr A B) ∧ S.Has Γ (c false) A
+    | .node (.inr (.inl .lam)) c => ∃ C, B = arr (c true) C ∧ S.Has (snoc Γ (c true)) (c false) C
+    | .node (.inl i) _ => B = Γ i
+    | .node (.inr (.inr _)) _ => False := by
+  obtain ⟨⟨r,eq⟩,ps⟩ := IC.invert (foreign := S.Foreign) inv h base
+  cases r <;> obtain ⟨eq⟩ := eq <;> cases eq
+  case varTy => rfl
+  case appTy => exact ⟨_,ps (0 : Fin 2),ps (1 : Fin 2)⟩
+  all_goals exact ⟨_,rfl,ps (0 : Fin 1)⟩
 
 variable (D : Evaluation (Tm S.E 0))
 
@@ -93,8 +83,8 @@ def Preserves (t d : Tm S.E 0) := ∀ A, S.Has Fin.elim0 t A → S.Has Fin.elim0
 theorem beta (ok : S.Compatible) (A b x) :
     S.Preserves (app (lam A b) x) (subst (fun _ => x) b) := by
   intro T h
-  obtain ⟨B, f, u⟩ := S.app_inv ok.inv h
-  obtain ⟨C, eq, body⟩ := S.lam_inv ok.inv f
+  obtain ⟨B, f, u⟩ := S.premises ok.inv h (fun z => z)
+  obtain ⟨C, eq, body⟩ := S.premises ok.inv f (fun z => z)
   have args := eq_of_heq (Tree.node.inj eq).2
   cases congrFun args true
   cases congrFun args false
@@ -108,7 +98,7 @@ theorem beta (ok : S.Compatible) (A b x) :
 theorem appC (inv : S.Inversion) (x) {f d} (ih : S.Preserves f d) :
     S.Preserves (app f x) (app d x) := by
   intro T h
-  obtain ⟨A, fn, u⟩ := S.app_inv inv h
+  obtain ⟨A, fn, u⟩ := S.premises inv h (fun z => z)
   exact S.appTy (ih _ fn) u
 
 abbrev lang := assemble S.E S.extra

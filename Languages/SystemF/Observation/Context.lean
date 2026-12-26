@@ -62,13 +62,6 @@ def Contextual (A : Ty source 0) (e f : Closed source) :=
     (Converges 0 (Untyped.subst (fun _ => compile e) (compile C)) ↔
      Converges 0 (Untyped.subst (fun _ => compile f) (compile C)))
 
-theorem contextual_iff {A e f} : Contextual A e f ↔
-    ∀ C : Tm source 0 1, Derives WithST.staticRules (.source (.has (fun _ => A) C ST.unitTy)) →
-      (Converges 0 (compile (subst tvar (fun _ => e) C)) ↔
-       Converges 0 (compile (subst tvar (fun _ => f) C))) := by
-  simp only [source_iff,compile_subst]
-  rfl
-
 theorem in_context {A e} {C : Tm source 0 1} (he : Typed e A)
     (hc : publicParts.Has (fun _ => A) C ST.unitTy) :
     OK WithST .eval (0,Untyped.subst (fun _ => compile e) (compile C)) ST.unitTy := by

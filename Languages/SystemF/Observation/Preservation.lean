@@ -13,23 +13,24 @@ local notation "Step" => WithST.dyn.Step Mode.eval
 
 private def force (x : Expr) := ap (caseUnit x I) one
 
-private theorem force_inv {z : State} (h : WithST.dyn.Converges .eval z) :
+private theorem force_inv {z : WithST.dyn.Config .eval} (h : WithST.dyn.Converges .eval z) :
     ∀ n e, z = (n,force e) → Converges n e := by
-  refine Dynamics.Converges.induct (D := WithST.dyn) (i := .eval)
-    (P := fun z => ∀ n e, z = (n,force e) → Converges n e) step_unique
-    (fun v s => Demand.halt_of_ready (i := .eval) (Demand.final_value v) ⟨_,s⟩) ?_ ?_ h
-  · rintro _ v n e rfl
+  obtain ⟨_,steps,v⟩ := h
+  induction steps with
+  | refl =>
+    rintro n e rfl
     exact Bool.noConfusion (show false = true from Demand.final_value v)
-  · rintro _ y s ih n e rfl
+  | cons s _ ih =>
+    rintro n e rfl
     cases he : Demand.value e with
     | true => exact ⟨_,.refl,Demand.value_final he⟩
     | false =>
       obtain ⟨_,t,rfl⟩ := Demand.invert (x := (n,caseUnit e I)) (i := .eval) (j := .eval)
-        (Demand.functionFrame one) (Demand.tick_of_step s) rfl
+        (Demand.functionFrame one) s.tick rfl
       obtain ⟨⟨m,x⟩,u,rfl⟩ := Demand.invert (x := (n,e)) (i := .eval) (j := .eval)
         (.inr (.unitScrutinee I)) t he
-      obtain ⟨z,l,v⟩ := ih _ .refl m x rfl
-      exact ⟨z,.cons u.step l,v⟩
+      obtain ⟨z,l,f⟩ := ih v m x rfl
+      exact ⟨z,.cons u.step l,f⟩
 
 theorem unit_result {k v} (h : OK WithST .eval (k,v) ST.unitTy)
     (hv : Demand.value v = true) : v = one := by

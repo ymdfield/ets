@@ -25,53 +25,26 @@ structure Compatible : Prop where
 
 variable {n m : Nat} {Γ : Env S.E n m} {e x : Tm S.E n m} {A B : Ty S.E n}
 
-/-- Additional rules sharing an outermost constructor with the base must also recover the base
-rule premises. -/
-local macro "invert_typing " kit:ident inv:ident h:ident " into " ps:ident children:ident : tactic =>
-  `(tactic| (
-    obtain ⟨⟨r, eq⟩, prem⟩ := IC.invert (foreign := Foreign $kit) $inv $h (fun z => z)
-    cases r <;> obtain ⟨eq⟩ := eq <;> obtain ⟨ne, me, heq, teq, aeq⟩ := Judgment.has.inj eq
-    all_goals
-      cases ne
-      cases me
-      cases heq
-      cases aeq
-      have s := Tree.node.inj (eq_of_heq teq)
-      cases s.1
-    have $ps := prem
-    have $children := eq_of_heq s.2))
-
-theorem app_inv (inv : S.Inversion) (h : S.Has Γ (app e x) B) :
-    ∃ A, S.Has Γ e (arr A B) ∧ S.Has Γ x A := by
-  invert_typing S inv h into ps c
-  cases congrFun c true
-  cases congrFun c false
-  exact ⟨_, ps (0 : Fin 2), ps (1 : Fin 2)⟩
-
-theorem lam_inv (inv : S.Inversion) {b} (h : S.Has Γ (lam A b) B) :
-    ∃ C, B = arr A C ∧ S.Has (snoc Γ A) b C := by
-  invert_typing S inv h into ps c
-  cases congrFun c true
-  cases congrFun c false
-  exact ⟨_, rfl, ps (0 : Fin 1)⟩
-
-theorem tapp_inv (inv : S.Inversion) (h : S.Has Γ (tapp e A) B) :
-    ∃ C, B = S.inst C A ∧ S.Has Γ e (all C) := by
-  invert_typing S inv h into ps c
-  cases congrFun c true
-  cases congrFun c false
-  exact ⟨_, rfl, ps (0 : Fin 1)⟩
-
-theorem tabs_inv (inv : S.Inversion) {b} (h : S.Has Γ (tabs b) B) :
-    ∃ C, B = all C ∧ S.Has (S.weaken Γ) b C := by
-  invert_typing S inv h into ps c
-  cases congrFun c ()
-  exact ⟨_, rfl, ps (0 : Fin 1)⟩
+/-- Read the premises of the final base rule directly from the children of its conclusion.
+Extension rules with a base conclusion supply the same premises through `Inversion`. -/
+theorem premises (inv : S.Inversion) (h : S.Has Γ e B) (base : ¬ S.Foreign (.has Γ e B)) :
+    match e with
+    | .node (.inr (.inl .app)) c => ∃ A, S.Has Γ (c true) (arr A B) ∧ S.Has Γ (c false) A
+    | .node (.inr (.inl .lam)) c => ∃ C, B = arr (c true) C ∧ S.Has (snoc Γ (c true)) (c false) C
+    | .node (.inr (.inl .tapp)) c => ∃ C, B = S.inst C (c false) ∧ S.Has Γ (c true) (all C)
+    | .node (.inr (.inl .tabs)) c => ∃ C, B = all C ∧ S.Has (S.weaken Γ) (c ()) C
+    | .node (.inl i) _ => B = Γ i
+    | .node (.inr (.inr _)) _ => False := by
+  obtain ⟨⟨r,eq⟩,ps⟩ := IC.invert (foreign := S.Foreign) inv h base
+  cases r <;> obtain ⟨eq⟩ := eq <;> cases eq
+  case varTy => rfl
+  case appTy => exact ⟨_,ps (0 : Fin 2),ps (1 : Fin 2)⟩
+  all_goals exact ⟨_,rfl,ps (0 : Fin 1)⟩
 
 theorem beta_inv (inv : S.Inversion) {b} (h : S.Has Γ (app (lam A b) x) B) :
     S.Has (snoc Γ A) b B ∧ S.Has Γ x A := by
-  obtain ⟨_, f, u⟩ := S.app_inv inv h
-  obtain ⟨_, eq, body⟩ := S.lam_inv inv f
+  obtain ⟨_, f, u⟩ := S.premises inv h (fun z => z)
+  obtain ⟨_, eq, body⟩ := S.premises inv f (fun z => z)
   have args := eq_of_heq (Tree.node.inj eq).2
   cases congrFun args true
   cases congrFun args false
@@ -79,8 +52,8 @@ theorem beta_inv (inv : S.Inversion) {b} (h : S.Has Γ (app (lam A b) x) B) :
 
 theorem typeBeta_inv (inv : S.Inversion) {b} (h : S.Has Γ (tapp (tabs b) A) B) :
     ∃ C, B = S.inst C A ∧ S.Has (S.weaken Γ) b C := by
-  obtain ⟨C, rfl, f⟩ := S.tapp_inv inv h
-  obtain ⟨_, eq, body⟩ := S.tabs_inv inv f
+  obtain ⟨C, rfl, f⟩ := S.premises inv h (fun z => z)
+  obtain ⟨_, eq, body⟩ := S.premises inv f (fun z => z)
   cases congrFun (eq_of_heq (Tree.node.inj eq).2) ()
   exact ⟨C,rfl,body⟩
 
@@ -156,13 +129,13 @@ theorem typeBeta (ok : S.Compatible) (b A) :
 theorem appC (inv : S.Inversion) (x) {f d} (ih : S.Preserves f d) :
     S.Preserves (app f x) (app d x) := by
   intro T h
-  obtain ⟨A, fn, u⟩ := S.app_inv inv h
+  obtain ⟨A, fn, u⟩ := S.premises inv h (fun z => z)
   exact S.appTy (ih _ fn) u
 
 theorem tappC (inv : S.Inversion) (A) {e d} (ih : S.Preserves e d) :
     S.Preserves (tapp e A) (tapp d A) := by
   intro T h
-  obtain ⟨C, rfl, f⟩ := S.tapp_inv inv h
+  obtain ⟨C, rfl, f⟩ := S.premises inv h (fun z => z)
   exact S.tappTy (ih _ f) A
 
 abbrev lang := assemble S.E S.extra

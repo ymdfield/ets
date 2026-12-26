@@ -5,70 +5,6 @@ well-typed successor for one annotated term among those with the same erasure. -
 namespace Languages.SystemF.WithST
 open ETS ETS.Binding ST.Erased
 
-/-- Since `.start` accepts public terms and arbitrary typed intermediate configurations, require
-soundness for the same range of intermediate configurations as `.eval`. -/
-theorem eval_soundness_iff : Soundness WithST ↔ SoundnessAt WithST .eval := by
-  refine ⟨fun h => ?_,soundness_of_eval⟩
-  obtain ⟨prog,pres⟩ := (ETS.soundness_iff WithST .start).mp h
-  apply (ETS.soundness_iff WithST .eval).mpr
-  constructor
-  · rintro ⟨n,e⟩ A t
-    cases hv : Demand.value e with
-    | true => exact .inl (Demand.value_final hv)
-    | false =>
-      rcases prog (.inr (n,e)) A t with v | ⟨y,s⟩
-      · cases v with
-        | apply r ps =>
-          rcases r with ⟨⟨⟨⟩,_⟩,⟨_,eq⟩⟩ | ⟨_,⟨eq⟩⟩ | bad
-          · cases eq
-          · cases eq
-            exact Bool.noConfusion (hv.symm.trans (Demand.final_value (ps (0 : Fin 1))))
-          · exact False.elim bad.down
-      · obtain ⟨d,u,_⟩ := Demand.invert (i := .eval) (j := .start) (x := (n,e))
-          (.inr .executing) (Demand.tick_of_step s) hv
-        exact .inr ⟨d,u.step⟩
-  · intro x y A t step
-    exact pres (.inr x) (.inr y) A t (.under (D := WithST.dyn) (i := .eval)
-      (c := x) (d := y) (.inr .executing) step)
-
-/-- Restricting to finite sequences starting after erasure of a public term gives progress in
-Corollary 6.4. -/
-theorem erasureSafety_of_soundness (h : Soundness WithST) : ErasureSafety := by
-  intro e A t z steps
-  exact (eval_soundness_iff.mp h _ z A (compile_ok t) steps).2
-
-/-- One-step conditions for proving preservation and progress together. `issued_step` preserves
-the region ID bound; `step_unique` equates any successor with the constructed one. -/
-theorem soundness_iff : Soundness WithST ↔
-    ∀ (n : Nat) (e : Closed WithST.ops) (A : Ty WithST.source 0),
-      Derives WithST.staticRules (.annotated (.has Fin.elim0 e (Signature.extendRight ST.Runtime.ops A))) →
-      issued n (erase e) →
-      WithST.dyn.Final .eval (n,erase e) ∨
-        ∃ k t, WithST.dyn.Step .eval (n,erase e) (k,erase t) ∧
-          Derives WithST.staticRules (.annotated (.has Fin.elim0 t (Signature.extendRight ST.Runtime.ops A))) := by
-  refine (eval_soundness_iff.trans (ETS.soundness_iff WithST .eval)).trans ?_
-  constructor
-  · rintro ⟨prog,pres⟩ n e A ty bound
-    have ok : OK WithST .eval (n,erase e) A := eval_ok.mpr ⟨bound,e,rfl,ty⟩
-    rcases prog _ _ ok with v | ⟨⟨k,d⟩,step⟩
-    · exact .inl v
-    · obtain ⟨_,t,rfl,ty'⟩ := eval_ok.mp (pres _ _ _ ok step)
-      exact .inr ⟨k,t,step,ty'⟩
-  · intro next
-    constructor
-    · rintro ⟨n,x⟩ A ok
-      obtain ⟨bound,e,rfl,ty⟩ := eval_ok.mp ok
-      rcases next n e A ty bound with v | ⟨k,t,step,_⟩
-      · exact .inl v
-      · exact .inr ⟨_,step⟩
-    · rintro ⟨n,x⟩ y A ok step
-      obtain ⟨bound,e,rfl,ty⟩ := eval_ok.mp ok
-      rcases next n e A ty bound with v | ⟨k,t,s,ty'⟩
-      · exact False.elim (Demand.halt_of_ready (i := .eval) (x := (n,erase e))
-          (Demand.final_value v) ⟨y,step⟩)
-      · cases step_unique step s
-        exact eval_ok.mpr ⟨(issued_step step bound).2,t,rfl,ty'⟩
-
 open Languages.SystemF.ST ST.Runtime
 open Demand (value size size_app)
 
@@ -547,85 +483,58 @@ theorem simultaneous (limit : Nat) : EvalBelow limit ∧ ExecBelow limit := by
       eval_succ ih.1 (fun refs heap t lt next => (ih.2 refs heap t lt next).run)
     exact ⟨ev,exec_succ ev ih.2⟩
 
-theorem exec_next {W : StoreTy WithST.ops n (D.active r k)} {h : Fin k → Expr} {e A}
-    (refs : Locations Γ δ) (heap : HeapOK Γ δ W h)
-    (t : Realizes (extendStore Γ (D.active r k) W) (resolveEnv δ (D.active r k)) e (st (region n D) A))
-    (next : Nat) : ExecResult Γ δ W h next e A :=
-  (simultaneous (size e+1)).2 refs heap t (Nat.lt_succ_self _) next
+/-- A typed successor with a successful access check determines both the successor of any
+step and the observation of any tick. This argument applies to evaluation and execution. -/
+private theorem safeSteps (i : Mode)
+    (next : ∀ {z A}, OK WithST i z A →
+      Demand.ready i z = true ∧ WithST.dyn.Final i z ∨
+      ∃ y, SafeStep i z y ∧ OK WithST i y A) :
+    SoundnessAt WithST i ∧
+    ∀ {z y A b}, OK WithST i z A → WithST.dyn.Tick access i z true y b → b = true := by
+  constructor
+  · apply (ETS.soundness_iff WithST i).mpr
+    constructor
+    · intro z A ok
+      rcases next ok with ⟨_,v⟩ | ⟨_,s,_⟩
+      · exact .inl v
+      · exact .inr ⟨_,s.step⟩
+    · intro z y A ok s
+      rcases next ok with ⟨no,_⟩ | ⟨_,t,u⟩
+      · exact (Demand.halt_of_ready no ⟨_,s⟩).elim
+      · exact step_unique t.step s ▸ u
+  · intro z y A b ok s
+    rcases next ok with ⟨no,_⟩ | ⟨_,t,_⟩
+    · exact (Demand.halt_of_ready no ⟨_,s.step⟩).elim
+    · exact (Demand.tick_unique s t).2
 
-theorem eval_next (next : Nat) {t : Closed WithST.ops} {A}
-    (ht : Derives WithST.staticRules (.annotated (.has Fin.elim0 t A))) :
-    WithST.dyn.Final .eval (next,erase t) ∨
-      ∃ j u, SafeStep .eval (next,erase t) (j,erase u) ∧
-        Derives WithST.staticRules (.annotated (.has Fin.elim0 u A)) := by
+private theorem eval_safe {z : State} {A} (ok : OK WithST .eval z A) :
+    Demand.ready .eval z = true ∧ WithST.dyn.Final .eval z ∨
+    ∃ y, SafeStep .eval z y ∧ OK WithST .eval y A := by
+  obtain ⟨next,e⟩ := z
+  obtain ⟨bound,t,rfl,ht⟩ := eval_ok.mp ok
   cases v : value (erase t) with
-  | true => exact .inl (Demand.value_final v)
+  | true => exact .inl ⟨v,Demand.value_final v⟩
   | false =>
     have id (x : Expr) : Untyped.subst Untyped.var x = x :=
       TwoLevel.subst_id (Untyped.ops ⊕ₛ target) x
-    have u : Realizes Fin.elim0 Untyped.var (erase t) A := ⟨t,ht,id _⟩
+    have u : Realizes Fin.elim0 Untyped.var (erase t) (Signature.extendRight Runtime.ops A) := ⟨t,ht,id _⟩
     obtain ⟨j,_,s,y,ty,rfl⟩ := (simultaneous (size (erase t)+1)).1
       ⟨Fin.elim0,fun i => Fin.elim0 i⟩ u (Nat.lt_succ_self _) v next
     rw [id] at s
-    exact .inr ⟨j,y,s,ty⟩
+    exact .inr ⟨_,s,eval_ok.mpr ⟨(issued_step s.step bound).2,y,rfl,ty⟩⟩
 
-/-- Theorem 1. Finite executions from any typed configuration of the initial judgment, including
-public terms. -/
-theorem soundness : ETS.Soundness WithST := by
-  apply soundness_iff.mpr
-  intro next e A t _
-  rcases eval_next next t with v | ⟨j,y,s,u⟩
-  · exact .inl v
-  · exact .inr ⟨j,y,s.step,u⟩
+theorem soundness : ETS.Soundness WithST := soundness_of_eval (safeSteps .eval eval_safe).1
 
 theorem progress : ETS.Progress WithST :=
   ((ETS.soundness_iff WithST .start).mp soundness).1
 
-theorem erasureSafety : ErasureSafety := erasureSafety_of_soundness soundness
+theorem erasureSafety : ErasureSafety :=
+  fun _ _ t _ steps => ((safeSteps .eval eval_safe).1 _ _ _ (compile_ok t) steps).2
 
 /-- An observed step agrees with the step derived from typing down to the root observation. -/
 theorem isolation {z z' : State} {A b} (ok : OK WithST .eval z A)
-    (s : WithST.dyn.Tick access .eval z true z' b) : b = true := by
-  obtain ⟨n,e⟩ := z
-  obtain ⟨_,t,rfl,ty⟩ := eval_ok.mp ok
-  rcases eval_next n ty with v | ⟨_,_,step,_⟩
-  · exact False.elim (Demand.halt_of_ready (i := .eval) (x := (n,erase t))
-      (Demand.final_value v) ⟨z',s.step⟩)
-  · exact (Demand.tick_unique s step).2
-
-/-- §4.4. Obtain a typed witness and progress for any configuration reached from a closed public
-term. The next root read or write in any context is also confined to the current region. -/
-theorem typeSafety {e A} (t : Typed e A) {z : State}
-    (steps : WithST.dyn.Steps .eval (0,compile e) z) :
-    OK WithST .eval z A ∧ WithST.dyn.CanProgress .eval z ∧
-      ∀ z' b, WithST.dyn.Tick access .eval z true z' b → b = true := by
-  obtain ⟨ok,prog⟩ := eval_soundness_iff.mp soundness _ _ _ (compile_ok t) steps
-  exact ⟨ok,prog,fun _ _ s => isolation ok s⟩
-
-/-- Isolation in Theorem 1. Every read or write in the hole of any evaluation context targets a
-location in that hole's heap. Even the region ID, unchecked by the root rule, must agree. -/
-theorem access_isolated {e A} (t : Typed e A) {next s i : Nat} {H : Heap 0} {x : Expr}
-    (E : Ctx WithST.dyn.Frame (.exec r) .eval)
-    (steps : WithST.dyn.Steps .eval (0,compile e)
-      (plug (C := WithST.dyn.Config) (Frame := WithST.dyn.Frame) WithST.dyn.fill E (next,H,x)))
-    {y} (root : WithST.dyn.root (.exec r) (next,H,x) y)
-    (op : x = getRef (loc s i) ∨ ∃ z, x = setRef (loc s i) z) :
-    s = r ∧ i < H.1 := by
-  have h := (typeSafety t steps).2.2 _ _ (Dynamics.Tick.context E root)
-  rcases op with rfl | ⟨z,rfl⟩ <;>
-    change (true && decide (s = r ∧ i < H.1)) = true at h <;> simpa using h
-
-/-- Once both arguments of `eqSTRef` reach locations, their region IDs agree. -/
-theorem comparison_isolated {z : State} {A next r i t j}
-    (E : Ctx WithST.dyn.Frame .eval .eval)
-    (ok : OK WithST .eval z A)
-    (steps : WithST.dyn.Steps .eval z
-      (plug (C := WithST.dyn.Config) (Frame := WithST.dyn.Frame) WithST.dyn.fill E
-        (next,Erased.eqSTRef (loc r i) (loc t j)))) : r = t := by
-  have h := (eval_soundness_iff.mp soundness _ _ _ ok steps).1
-  have s := isolation h (.context E (.inr (.compare next r i t j)))
-  change (true && (r == t)) = true at s
-  simpa using s
+    (s : WithST.dyn.Tick access .eval z true z' b) : b = true :=
+  (safeSteps .eval eval_safe).2 ok s
 
 section
 local notation "ι" => Signature.extendRight Runtime.ops
@@ -682,7 +591,7 @@ private theorem exec_safe {z : Config (.exec r)} {B} (ok : OK WithST (.exec r) z
   obtain ⟨next,⟨k,h⟩,e⟩ := z
   obtain ⟨bound,D,W,heap,t⟩ := exec_ok.mp ok
   obtain ⟨F,l,U,g,a,grows,heap',z⟩ :=
-    exec_next ⟨Fin.elim0,fun i => Fin.elim0 i⟩ heap t next
+    (simultaneous (size e+1)).2 ⟨Fin.elim0,fun i => Fin.elim0 i⟩ heap t (Nat.lt_succ_self _) next
   rcases z with ⟨x,rfl,_⟩ | ⟨j,y,s,ty⟩
   · exact .inl ⟨rfl,.apply (.inr (.inr ⟨x,rfl⟩)) (fun i => nomatch i)⟩
   · have same : a (Fin.natAdd 0 (0 : Fin (D.regions+1))) = Fin.natAdd 0 (0 : Fin (F.regions+1)) := by
@@ -694,35 +603,55 @@ private theorem exec_safe {z : Config (.exec r)} {B} (ok : OK WithST (.exec r) z
     erw [res] at ty
     exact .inr ⟨_,s,exec_ok.mpr ⟨(issued_step s.step bound).2,F,U,heap',ty⟩⟩
 
-theorem exec_soundness (r : Nat) : SoundnessAt WithST (.exec r) := by
-  apply (ETS.soundness_iff WithST (.exec r)).mpr
-  constructor
-  · intro z B t
-    rcases exec_safe t with ⟨_,v⟩ | ⟨z',s,_⟩
-    · exact .inl v
-    · exact .inr ⟨_,s.step⟩
-  · intro z z' B t s
-    rcases exec_safe t with ⟨no,_⟩ | ⟨y,step,ty⟩
-    · exact False.elim (Demand.halt_of_ready no ⟨z',s⟩)
-    · exact step_unique step.step s ▸ ty
-
 theorem exec_isolation {z z' : Config (.exec r)} {B b} (ok : OK WithST (.exec r) z B)
-    (s : WithST.dyn.Tick access (.exec r) z true z' b) : b = true := by
-  rcases exec_safe ok with ⟨no,_⟩ | ⟨_,step,_⟩
-  · exact False.elim (Demand.halt_of_ready no ⟨z',s.step⟩)
-  · exact (Demand.tick_unique s step).2
+    (s : WithST.dyn.Tick access (.exec r) z true z' b) : b = true :=
+  (safeSteps (.exec r) exec_safe).2 ok s
 
 theorem soundnessAt (i : WithST.dyn.Mode) : SoundnessAt WithST i := by
   change Mode at i
   cases i with
   | start => exact soundness
-  | eval => exact eval_soundness_iff.mp soundness
-  | exec r => exact exec_soundness r
+  | eval => exact (safeSteps .eval eval_safe).1
+  | exec r => exact (safeSteps (.exec r) exec_safe).1
 
 theorem preservation : ETS.Preservation WithST :=
   fun i => ((ETS.soundness_iff WithST i).mp (soundnessAt i)).2
 
 end
+
+/-- §4.4. Obtain a typed witness and progress for any configuration reached from a closed public
+term. The next root read or write in any context is also confined to the current region. -/
+theorem typeSafety {e A} (t : Typed e A) {z : State}
+    (steps : WithST.dyn.Steps .eval (0,compile e) z) :
+    OK WithST .eval z A ∧ WithST.dyn.CanProgress .eval z ∧
+      ∀ z' b, WithST.dyn.Tick access .eval z true z' b → b = true := by
+  obtain ⟨ok,prog⟩ := soundnessAt .eval _ _ _ (compile_ok t) steps
+  exact ⟨ok,prog,fun _ _ s => isolation ok s⟩
+
+/-- Isolation in Theorem 1. Every read or write in the hole of any evaluation context targets a
+location in that hole's heap. Even the region ID, unchecked by the root rule, must agree. -/
+theorem access_isolated {e A} (t : Typed e A) {next s i : Nat} {H : Heap 0} {x : Expr}
+    (E : Ctx WithST.dyn.Frame (.exec r) .eval)
+    (steps : WithST.dyn.Steps .eval (0,compile e)
+      (plug (C := WithST.dyn.Config) (Frame := WithST.dyn.Frame) WithST.dyn.fill E (next,H,x)))
+    {y} (root : WithST.dyn.root (.exec r) (next,H,x) y)
+    (op : x = getRef (loc s i) ∨ ∃ z, x = setRef (loc s i) z) :
+    s = r ∧ i < H.1 := by
+  have h := (typeSafety t steps).2.2 _ _ (Dynamics.Tick.context E root)
+  rcases op with rfl | ⟨z,rfl⟩ <;>
+    change (true && decide (s = r ∧ i < H.1)) = true at h <;> simpa using h
+
+/-- Once both arguments of `eqSTRef` reach locations, their region IDs agree. -/
+theorem comparison_isolated {z : State} {A next r i t j}
+    (E : Ctx WithST.dyn.Frame .eval .eval)
+    (ok : OK WithST .eval z A)
+    (steps : WithST.dyn.Steps .eval z
+      (plug (C := WithST.dyn.Config) (Frame := WithST.dyn.Frame) WithST.dyn.fill E
+        (next,Erased.eqSTRef (loc r i) (loc t j)))) : r = t := by
+  have h := (soundnessAt .eval _ _ _ ok steps).1
+  have s := isolation h (.context E (.inr (.compare next r i t j)))
+  change (true && (r == t)) = true at s
+  simpa using s
 
 theorem finite_isolation {e A} (t : Typed e A) {z b l}
     (steps : WithST.dyn.Segment access .eval l (0,compile e) true z b) : b = true := by

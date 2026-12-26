@@ -1,9 +1,8 @@
 import Languages.SystemF.Composition
-import Languages.SystemF.API.ST.Instrumented
+import ExtensibleTypeSystem.Libraries.Noninterference
 
-/-! Evaluation demands after erasure. Separate ordinary evaluation of function positions and
-actions from application and execution respectively. Count only actual `WithST.dyn.Step` steps
-in demand segment lengths. -/
+/-! Determine the unique evaluation position after erasure. A root step cannot compete with
+a step in an unfinished child. -/
 namespace Languages.SystemF.WithST.Demand
 open ETS ETS.Binding ST.Erased
 local notation "ap" => Untyped.app
@@ -128,8 +127,8 @@ variable {i j : Mode}
 def part (f : ST.Erased.Frame i j) (x : Config i) : Part j := ⟨i,ST.Erased.fill f,x⟩
 def funPart (x : Expr) (a : State) : Part .eval := ⟨.eval,fun z => (z.1,ap z.2 x),a⟩
 
-/-- Positions evaluated before outer reduction. Descent to a child already in final form appears
-only in the demand tree. -/
+/-- Select the child to evaluate before the outer reduction. A step in an unfinished child
+determines this position uniquely. -/
 def focus : ∀ i : Mode, Config i → Option (Part i)
   | .start, .inl _ => none
   | .start, .inr z => some (part .executing z)
@@ -308,28 +307,15 @@ private theorem root_unique {x y x' z : Config i}
 the child. -/
 theorem tick_unique {i : WithST.dyn.Mode} {x y z : WithST.dyn.Config i}
     (u : WithST.dyn.Tick record i x a y b) (v : WithST.dyn.Tick record i x a z c) :
-    y = z ∧ b = c := by
-  induction u generalizing c with
-  | root r =>
-    cases v with
-    | root s => obtain rfl := root_unique r s rfl; exact ⟨rfl,rfl⟩
-    | under f t =>
-      have no := (moves t).1
-      exact False.elim ((root_focus r).2 _ (wrap_focus f no) no)
-  | under f t ih =>
-    obtain ⟨_,s,rfl⟩ := invert f v (moves t).1
-    obtain ⟨rfl,rfl⟩ := ih s
-    exact ⟨rfl,rfl⟩
-
-theorem tick_of_step {x y : Config i} (h : Step i x y) :
-    WithST.dyn.Tick (fun _ _ _ (_ : Unit) => ()) i x () y () := by
-  obtain ⟨_,E,_,_,r,rfl,rfl⟩ := WithST.dyn.step_iff.mp h
-  exact .context E r
+    y = z ∧ b = c :=
+  Dynamics.Tick.unique (D := WithST.dyn) (fun i x => ready i x = false)
+    (fun f p t => invert f t p) (fun s => (moves s.tick).1)
+    (fun r s => root_unique r s rfl) (fun f p r => (root_focus r).2 _ (wrap_focus f p) p) u v
 
 theorem root_of_step {i : WithST.dyn.Mode} {x y : WithST.dyn.Config i} (h : Step i x y)
     (stop : ∀ p, focus i x = some p → ready p.mode p.arg = true) :
     WithST.dyn.root i x y := by
-  cases tick_of_step h with
+  cases h.tick with
   | root r => exact r
   | under f t =>
     have no := (moves t).1
@@ -339,45 +325,8 @@ def Halt (i : Mode) (x : Config i) := ¬ ∃ y, Step i x y
 
 theorem halt_of_ready {x : Config i} (h : ready i x = true) : Halt i x := by
   rintro ⟨y,s⟩
-  have no := (moves (tick_of_step s)).1
+  have no := (moves s.tick).1
   exact Bool.noConfusion (h.symm.trans no)
-
-/-- If the inner demand gets stuck, the remaining segment is empty. Return outward only upon
-reaching a final form. `b` is the trace after observing the root in the same step. -/
-theorem split {n : Nat} (f : Frame i j) {x : Config i} {z : Config j}
-    (h : WithST.dyn.Segment record j n (wrap f x) a z c) (stop : Halt j z) :
-    ∃ l r y b, l + r = n ∧ WithST.dyn.Segment record i l x a y b ∧ Halt i y ∧
-      WithST.dyn.Segment record j r (wrap f y) b z c ∧ (ready i y = true ∨ r = 0) := by
-  induction n generalizing x a with
-  | zero =>
-    obtain ⟨rfl,rfl⟩ := h.zero
-    refine ⟨0,0,x,a,rfl,.nil,?_,.nil,.inr rfl⟩
-    rintro ⟨y,s⟩
-    exact stop ⟨_,.under f s⟩
-  | succ n ih =>
-    cases hx : ready i x with
-    | true => exact ⟨0,n+1,x,a,Nat.zero_add _,.nil,halt_of_ready hx,h,.inl hx⟩
-    | false =>
-      obtain ⟨_,_,t,u⟩ := h.uncons
-      obtain ⟨v,t',rfl⟩ := invert f t hx
-      obtain ⟨l,r,y,b,len,left,hy,right,ok⟩ := ih u
-      exact ⟨l+1,r,y,b,by omega,.cons t' left,hy,right,ok⟩
-
-/-- `begin` covers ordinary evaluation and ST execution; `dispatch` covers application of a value
-and execution of an action. A separate right-operand phase prevents selecting it before
-evaluating the left operand of a comparison. -/
-inductive Phase where
-  | begin | dispatch | right | finish
-
-def phases {i j : Mode} : Frame i j → Phase × Phase
-  | .inl _ => (.begin,.dispatch)
-  | .inr f => match f with
-    | .ordinary .. => (.begin,.dispatch)
-    | .executing | .seqFirst .. | .underRun .. => (.begin,.finish)
-    | .eqLeft .. => (.dispatch,.right)
-    | .eqRight .. => (.right,.finish)
-    | .unitScrutinee .. | .boolScrutinee .. | .underBind .. | .matchRead | .matchWrite ..
-    | .forceGet .. | .forceSet .. => (.dispatch,.finish)
 
 /-- Measure for descent to evaluation positions. Never descend directly into lambda bodies or
 stores. -/
@@ -388,226 +337,11 @@ def size : ∀ {i}, Tree (Untyped.ops ⊕ₛ target).container i → Nat
   | _, _ => 1
 termination_by structural _ t => t
 
-private def rank (p : Phase) (i : Mode) (x : Config i) : Nat :=
-  let s := match i,x with
-    | .eval, (_,e) | .exec _, (_,_,e) | .start, .inr (_,e) => size e
-    | .start, .inl _ => 0
-  6*s + match p with
-    | .begin => match i with | .start => 5 | .exec _ => 4 | .eval => 3
-    | .dispatch => 2
-    | .right => 1
-    | .finish => 0
-
 theorem size_app (e x : Expr) : size (ap e x) = size e + size x + 1 := rfl
 theorem size_seq (e x : Expr) : size (seq e x) = size e + size x + 1 := rfl
-private theorem size_run (r h) (e : Expr) : size (run r h e) = size e + 1 := rfl
-
-private theorem smaller (f : Frame i j) (x : Config i) :
-    rank .begin i x < rank (phases f).1 j (wrap f x) ∧
-    rank (phases f).2 j (wrap f x) < rank (phases f).1 j (wrap f x) := by
-  rcases f with f | f
-  · cases f with
-    | embed u =>
-      rcases u with u | u
-      · obtain ⟨n,e⟩ := x
-        change 6*size e+3 < 6*size (ap e u)+3 ∧ 6*size (ap e u)+2 < 6*size (ap e u)+3
-        change Expr at u
-        rw [size_app]
-        omega
-      · cases u
-  · change rank .begin i x < rank (phases (.inr f)).1 j (ST.Erased.fill f x) ∧
-      rank (phases (.inr f)).2 j (ST.Erased.fill f x) <
-        rank (phases (.inr f)).1 j (ST.Erased.fill f x)
-    cases f <;> obtain ⟨n,e⟩ := x <;> try obtain ⟨h,e⟩ := e
-    all_goals
-      simp only [rank,phases,ST.Erased.fill,caseUnit,caseBool,bindM,readSTRef,writeSTRef,
-        getRef,setRef,eqSTRef,size_app,size_seq,size_run]
-      omega
-
-def Pending (p : Phase) (j : Mode) (x : Config j) : Prop :=
-  ∃ i, ∃ (f : Frame i j) (u : Config i), (phases f).1 = p ∧ wrap f u = x
-
-/-- Index demand trees separately by erased segment length and the node count used in
-reconstruction. `blocked` has only the failed child; `resume` has a successor only for a child
-in final form. -/
-inductive Requests (record : ∀ i, Config i → Config i → A → A) :
-    Phase → ∀ i, Config i → A → Config i → A → Nat → Nat → Prop where
-  | endPoint {p i x a} : ¬ Pending p i x → Halt i x → Requests record p i x a x a 0 1
-  | advance {p i x a y b z c n k} :
-      ¬ Pending p i x → WithST.dyn.Tick record i x a y b →
-      Requests record .begin i y b z c n k → Requests record p i x a z c (n+1) (k+1)
-  | blocked {i j x a y b n k} (f : Frame i j) :
-      Requests record .begin i x a y b n k → ready i y = false → Halt j (wrap f y) →
-      Requests record (phases f).1 j (wrap f x) a (wrap f y) b n (k+1)
-  | resume {i j x a y b z c l r k m} (f : Frame i j) :
-      Requests record .begin i x a y b l k → ready i y = true →
-      Requests record (phases f).2 j (wrap f y) b z c r m →
-      Requests record (phases f).1 j (wrap f x) a z c (l+r) (k+m+1)
-
-private theorem lex_lt {l r x y : Nat} (h : l < r ∨ l = r ∧ x < y) :
-    Prod.Lex (· < ·) (· < ·) (l,x) (r,y) := by
-  rcases h with h | ⟨rfl,h⟩
-  · exact .left _ _ h
-  · exact .right _ h
-
-private theorem build (p : Phase) {j : Mode} {x z : Config j} {a c : A} {n : Nat}
-    (s : WithST.dyn.Segment record j n x a z c) (stop : Halt j z) :
-    ∃ k, Requests record p j x a z c n k := by
-  by_cases h : Pending p j x
-  · obtain ⟨i,f,u,rfl,rfl⟩ := h
-    obtain ⟨l,r,y,b,rfl,left,hy,right,ok⟩ := split f s stop
-    have small := smaller f u
-    obtain ⟨k,t⟩ := build .begin left hy
-    cases hr : ready i y with
-    | true =>
-      have dec : r < l+r ∨
-          (r = l+r ∧ rank (phases f).2 j (wrap f y) < rank (phases f).1 j (wrap f u)) := by
-        cases l with
-        | zero =>
-          obtain ⟨rfl,rfl⟩ := left.zero
-          exact .inr ⟨(Nat.zero_add _).symm,small.2⟩
-        | succ => exact .inl (by omega)
-      obtain ⟨m,v⟩ := build (phases f).2 right stop
-      exact ⟨_,.resume f t hr v⟩
-    | false =>
-      have er := ok.resolve_left (by simp [hr])
-      subst r
-      obtain ⟨rfl,rfl⟩ := right.zero
-      exact ⟨_,.blocked f t hr stop⟩
-  · cases n with
-    | zero =>
-      obtain ⟨rfl,rfl⟩ := s.zero
-      exact ⟨_,.endPoint h stop⟩
-    | succ =>
-      obtain ⟨_,_,t,u⟩ := s.uncons
-      obtain ⟨_,v⟩ := build .begin u stop
-      exact ⟨_,.advance h t v⟩
-termination_by (n,rank p j x)
-decreasing_by
-  all_goals simp_wf; subst_vars; apply lex_lt; omega
-
-theorem ofTerminal {x : Config i} {z : Config i × A}
-    (h : Derives (WithST.dyn.traces record i x a) z) (stop : Halt i z.1) :
-    ∃ n k, Requests record .begin i x a z.1 z.2 n k := by
-  obtain ⟨n,s⟩ := Dynamics.segment_of_traces h
-  exact ⟨n,build .begin s stop⟩
-
-theorem ofHalt {x : Config i} (stop : Halt i x) :
-    ∃ k, Requests (fun _ _ _ u => u) .begin i x () x () 0 k :=
-  build .begin .nil stop
-
-theorem Requests.segment {p x y n k} (t : Requests record p i x a y b n k) :
-    WithST.dyn.Segment record i n x a y b ∧ Halt i y := by
-  induction t with
-  | endPoint _ stop => exact ⟨.nil,stop⟩
-  | advance _ s _ ih => exact ⟨.cons s ih.1,ih.2⟩
-  | blocked f _ _ stop ih => exact ⟨ih.1.under f,stop⟩
-  | resume f _ _ _ left right => exact ⟨(left.1.under f).append right.1,right.2⟩
-
-/-- Building and decomposing demand trees preserves both segment endpoints and the observation
-trace. Endpoints include final and stuck configurations. Inputs need not be typed. -/
-theorem terminal_iff {x : Config i} {z : Config i × A} :
-    (Derives (WithST.dyn.traces record i x a) z ∧ Halt i z.1) ↔
-      ∃ n k, Requests record .begin i x a z.1 z.2 n k := by
-  constructor
-  · exact fun h => ofTerminal h.1 h.2
-  · rintro ⟨_,_,t⟩
-    exact ⟨t.segment.1.traces,t.segment.2⟩
 
 def functionFrame (x : Expr) : Frame .eval .eval :=
   .inl (.embed (i := ()) (j := ()) (.inl x))
-
-/-- Even if an application is already final, the function position gets a proper subtree. -/
-theorem Requests.function {p x y n k} {s : Nat} {g u : Expr}
-    (t : Requests record p i x a y b n k) (hp : p = .begin)
-    (hx : (⟨i,x⟩ : Sigma Config) = ⟨.eval,s,ap g u⟩) :
-    ∃ v c l m, Requests record .begin .eval (s,g) a v c l m ∧ m < k := by
-  cases hx
-  have pending : Pending .begin .eval (s,ap g u) :=
-    ⟨.eval,functionFrame u,(s,g),rfl,rfl⟩
-  subst p
-  generalize eq : (s,ap g u) = w at t
-  generalize he : Phase.begin = q at t
-  cases t with
-  | endPoint no _ | advance no _ _ =>
-    exact False.elim (no (he ▸ eq ▸ pending))
-  | @blocked i _ x _ _ _ _ _ f child _ _ | @resume i _ x _ _ _ _ _ _ _ _ _ f child _ _ =>
-    rcases f with f | f
-    · cases f with
-      | embed a =>
-        rcases a with a | a
-        · obtain ⟨r,e⟩ := x
-          change (s,ap g u) = (r,ap e a) at eq
-          have h := congrArg form (Prod.mk.inj eq).2
-          change Form.app g u = Form.app e a at h
-          cases h
-          cases (Prod.mk.inj eq).1
-          exact ⟨_,_,_,_,child,by omega⟩
-        · cases a
-    · cases f <;> first | contradiction | cases eq
-
-theorem Requests.ordinary {s r h e z l k}
-    (t : Requests record .begin (.exec r) (s,h,e) a z b l k) :
-    ∃ v c n m, Requests record .begin .eval (s,e) a v c n m ∧ m < k := by
-  have pending : Pending .begin (.exec r) (s,h,e) :=
-    ⟨.eval,.inr (.ordinary r h),(s,e),rfl,rfl⟩
-  generalize eq : (s,h,e) = w at t
-  generalize he : Phase.begin = q at t
-  cases t with
-  | endPoint no _ | advance no _ _ =>
-    exact False.elim (no (he ▸ eq ▸ pending))
-  | @blocked i _ x _ _ _ _ _ f child _ _ | @resume i _ x _ _ _ _ _ _ _ _ _ f child _ _ =>
-    rcases f with f | f
-    · cases f
-    · cases f <;> try contradiction
-      case ordinary =>
-        obtain ⟨_,_⟩ := x
-        cases eq
-        exact ⟨_,_,_,_,child,by omega⟩
-
-/-- Only leading type abstractions and applications stay at the same node under erasure. Thus it
-suffices to count consecutive type constructs, excluding type interiors and lambda bodies. -/
-def depth : ∀ {i}, Tree (SystemF.ops ⊕ₛ WithST.ops).container i → Nat
-  | ⟨.tm,_⟩, .node (.inr (.inl .tabs)) c => depth (c ()) + 1
-  | ⟨.tm,_⟩, .node (.inr (.inl .tapp)) c => depth (c true) + 1
-  | _, _ => 0
-termination_by structural _ t => t
-
-open ST.Runtime (Scope)
-
-/-- Use the induction hypothesis for the same demand only immediately under `tabs` and `tapp`.
-Even when the type variable count changes, the result of type argument substitution needs no
-reevaluation. -/
-inductive Peel (L : Scope) : ∀ {m n}, Instrumented.Term L m → Instrumented.Term L n → Prop where
-  | tabs {n} (e : Instrumented.Term L (n+1)) : Peel L e (SystemF.tabs e)
-  | tapp {n} (e : Instrumented.Term L n) (T) : Peel L e (SystemF.tapp e T)
-
-theorem Peel.decreases {L : Scope} {m n} {d : Instrumented.Term L m}
-    {e : Instrumented.Term L n} (h : Peel L d e) : depth d < depth e := by
-  cases h <;> exact Nat.lt_succ_self _
-
-/-- Child demands may change scope, annotations and evaluation judgment. For the parent's own
-demand remove one type construct invisible under erasure. Well-founded induction allows both
-kinds of call together. -/
-theorem restore_induction
-    (P : Phase → ∀ i, Config i → A → Config i → A → ∀ L n, Instrumented.Term L n → Prop)
-    (step : ∀ {p i x a y b l k}, Requests record p i x a y b l k →
-      (∀ {q j u c v d r m}, Requests record q j u c v d r m → m < k →
-        ∀ L n e, P q j u c v d L n e) →
-      ∀ L n e, (∀ m d, Peel L (m := m) d e → P p i x a y b L m d) →
-        P p i x a y b L n e)
-    {p i x a y b l k} (t : Requests record p i x a y b l k)
-    (L n e) : P p i x a y b L n e := by
-  induction k using Nat.strongRecOn generalizing p i x a y b l L n with
-  | ind k outer =>
-    generalize h : depth e = w
-    induction w using Nat.strongRecOn generalizing n with
-    | ind w inner =>
-      refine step t ?_ L n e ?_
-      · intro q j u c v d r m child lt
-        exact fun L' n' e' => outer m lt child L' n' e'
-      · intro m d peel
-        exact inner (depth d) (h ▸ peel.decreases) m d rfl
 
 end Languages.SystemF.WithST.Demand
 
@@ -615,6 +349,6 @@ namespace Languages.SystemF.WithST
 
 theorem step_unique {i : WithST.dyn.Mode} {x y z : WithST.dyn.Config i}
     (u : WithST.dyn.Step i x y) (v : WithST.dyn.Step i x z) : y = z :=
-  (Demand.tick_unique (Demand.tick_of_step u) (Demand.tick_of_step v)).1
+  (Demand.tick_unique u.tick v.tick).1
 
 end Languages.SystemF.WithST

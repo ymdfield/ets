@@ -34,17 +34,6 @@ theorem invert {foreign : J → Prop} {j : J}
     (h : Derives (X.sum Y) j) (base : ¬ foreign j) : Last (X.sum Y) X j :=
   (Cases.derive (Cases.sum (fun _ s ps _ => Or.inr ⟨s, ps⟩) ext) h).resolve_left base
 
-/-- Derive rule premises in the composed system R. -/
-theorem last_inferFrom {ps : List J} {i j : J} :
-    Last R (inferFrom ps i) j ↔ i = j ∧ ∀ p : Fin ps.length, Derives R (ps.get p) := by
-  constructor
-  · rintro ⟨⟨h⟩, hs⟩; exact ⟨h, hs⟩
-  · rintro ⟨h, hs⟩; exact ⟨⟨h⟩, hs⟩
-
-def Layer.runSum {I : Type} {A E : IC I} {M : I → I → Type}
-    (base : Layer A (A.sum E) M) (extra : Layer E (A.sum E) M)
-    {i j} (f : M i j) (t : Tree (A.sum E) i) : Tree (A.sum E) j :=
-  Layer.run (Layer.sum base extra) f t
 end IC
 
 /-- Whether the outermost term constructor comes from the extension. Child syntax is unrestricted. -/
@@ -105,19 +94,6 @@ def Frames (L : Language) {F : L.dyn.Mode → L.dyn.Mode → Type}
     (fill : ∀ {i j}, F i j → L.dyn.Config i → L.dyn.Config j) :=
   ∀ ⦃i j⦄ (f : F i j) {c d}, L.dyn.Step i c d → Preserves L i c d →
     Preserves L j (fill f c) (fill f d)
-
-theorem Roots.combine {r s} (left : Roots L r) (right : Roots L s) :
-    Roots L (fun i x y => r i x y ∨ s i x y) :=
-  fun {_ _ _} h => h.elim (fun a => left a) (fun b => right b)
-
-theorem Frames.combine {F G : L.dyn.Mode → L.dyn.Mode → Type}
-    {f : ∀ {i j}, F i j → L.dyn.Config i → L.dyn.Config j}
-    {g : ∀ {i j}, G i j → L.dyn.Config i → L.dyn.Config j}
-    (left : Frames L f) (right : Frames L g) :
-    Frames L (F := fun i j => F i j ⊕ G i j) (fun {_ _} => Sum.elim f g) := by
-  rintro i j (a | b)
-  · exact left a
-  · exact right b
 
 /-- Preservation also covers evaluation judgments added to `L`. -/
 theorem compose (prog : Progress L) (roots : Roots L L.dyn.root)

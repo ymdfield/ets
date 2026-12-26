@@ -74,28 +74,38 @@ private def Head (Γ : Env Fix.ops n m) (e : Tm Fix.ops n m) (A : Ty Fix.ops n) 
 private theorem run_app (τ : Fin m → Expr) (f x : Tm Fix.ops n m) :
     run τ (app f x) = ap (run τ f) (run τ x) := WithST.subst_app _ _ _
 
-private theorem advance {Γ : Env Fix.ops n m} {e A} (t : parts.Has Γ e A)
-    (vars : ∀ i, ∃ j, Γ i = tvar j) : Head Γ e A := by
-  suffices (∀ i, ∃ j, Γ i = tvar j) → parts.Has Γ e A → Head Γ e A from this vars t
-  refine IC.Cases.derive (P := fun j => match j with
-    | .has Γ e A => (∀ i, ∃ j, Γ i = tvar j) → parts.Has Γ e A → Head Γ e A)
-    (IC.Cases.sum ?_ ?_) t
-  case refine_2 =>
-    rintro _ ⟨_,_,_,⟨rfl⟩⟩ _ _ _ _; exact .inr (.inr (.inl rfl))
-  rintro _ ⟨r,eq⟩ ps sub
+/-- Evaluation of an open term can also demand a free variable. `N` describes what happens
+at such a head and propagates through the two kinds of application. A variable of abstract
+type cannot be applied and can be reported directly. -/
+theorem openHead {j} : Derives parts.rules j →
+    match j with
+    | .has (n := n) (m := m) Γ e A => ∀ (N : Tm Fix.ops n m → Ty Fix.ops n → Prop),
+      (∀ i, (∃ j, Γ i = tvar j) ∨ N (var i) (Γ i)) →
+      (∀ {f B C} x, N f (arr B C) → N (app f x) C) →
+      (∀ {f C} B, N f (all C) → N (tapp f B) (parts.inst C B)) →
+      Head Γ e A ∨ N e A := by
+  intro t
+  induction t
+  rename_i rule ps sub
+  rcases rule with ⟨r,eq⟩ | ⟨_,_,_,⟨rfl⟩⟩
+  case inr => intro _ _ _ _; left; exact .inr (.inr (.inl rfl))
   cases r <;> obtain ⟨rfl⟩ := eq
   case varTy n m Γ i =>
-    intro h _
-    obtain ⟨j,eq⟩ := h i
-    exact .inr (.inr (.inr (.inr (.inl ⟨i,j,rfl,eq⟩))))
-  case lamTy => intro _ _; exact .inl ⟨_,_,rfl⟩
+    intro N vars _ _
+    rcases vars i with ⟨j,eq⟩ | h
+    · exact .inl (.inr (.inr (.inr (.inr (.inl ⟨i,j,rfl,eq⟩)))))
+    · exact .inr h
+  case lamTy => intro _ _ _ _; left; exact .inl ⟨_,_,rfl⟩
+  case tabsTy => intro _ _ _ _; left; exact .inr (.inl ⟨_,rfl⟩)
   case appTy n m Γ f x B A =>
-    intro h ty
     have tf : parts.Has Γ f (arr B A) := ps (0 : Fin 2)
     have tx : parts.Has Γ x B := ps (1 : Fin 2)
-    have ih := sub (0 : Fin 2)
-    right; right; right; right; right
-    rcases ih h tf with ⟨D,b,rfl⟩ | ⟨b,rfl⟩ | rfl | ⟨D,rfl⟩ | ⟨_,_,_,eq⟩ | ⟨d,td,u,v⟩
+    have ty := parts.appTy tf tx
+    intro N vars apN tapN
+    rcases sub (0 : Fin 2) N vars apN tapN with h | h
+    case inr => exact .inr (apN x h)
+    left; right; right; right; right; right
+    rcases h with ⟨D,b,rfl⟩ | ⟨b,rfl⟩ | rfl | ⟨D,rfl⟩ | ⟨_,_,_,eq⟩ | ⟨d,td,u,v⟩
     · obtain ⟨tb,targ⟩ := parts.beta_inv compat.inv ty
       refine ⟨_,parts.subst_last compat.ren compat.sub tb targ,
         fun θ s => close_beta θ s D b x,.inr ?_⟩
@@ -107,7 +117,7 @@ private theorem advance {Γ : Env Fix.ops n m} {e A} (t : parts.Has Γ e A)
       have eq : erase ∘ snoc var x = snoc Untyped.var (erase x) := by
         funext i; cases i using Fin.lastCases <;> simp only [Function.comp_apply,snoc_last,snoc_castSucc] <;> rfl
       rw [eq,← Untyped.close_beta]; exact WithST.Local.beta _ _ _
-    · obtain ⟨_,eq,_⟩ := parts.tabs_inv compat.inv tf
+    · obtain ⟨_,eq,_⟩ := parts.premises compat.inv tf (fun z => z)
       cases (Tree.node.inj eq).1
     · cases (Tree.node.inj (fix_inv tf)).1
     · have args := eq_of_heq (Tree.node.inj (tapp_fix_inv tf)).2
@@ -130,17 +140,18 @@ private theorem advance {Γ : Env Fix.ops n m} {e A} (t : parts.Has Γ e A)
         · left; refine ⟨lt,?_⟩; intro τ; rw [run_app,run_app,eq]
         · right; intro τ; rw [run_app,run_app]
           exact .under (D := WithST.dyn) (i := .eval) (WithST.Demand.functionFrame (run τ x)) (step τ)
-  case tabsTy => intro _ _; exact .inr (.inl ⟨_,rfl⟩)
   case tappTy n m Γ f B C =>
-    intro h ty
     have tf : parts.Has Γ f (all C) := ps (0 : Fin 1)
-    have ih := sub (0 : Fin 1)
-    rcases ih h tf with ⟨_,_,rfl⟩ | ⟨b,rfl⟩ | rfl | ⟨_,rfl⟩ | ⟨_,_,_,eq⟩ | ⟨d,td,u,v⟩
-    · obtain ⟨_,eq,_⟩ := parts.lam_inv compat.inv tf
+    intro N vars apN tapN
+    rcases sub (0 : Fin 1) N vars apN tapN with h | h
+    case inr => exact .inr (tapN B h)
+    left
+    rcases h with ⟨_,_,rfl⟩ | ⟨b,rfl⟩ | rfl | ⟨_,rfl⟩ | ⟨_,_,_,eq⟩ | ⟨d,td,u,v⟩
+    · obtain ⟨_,eq,_⟩ := parts.premises compat.inv tf (fun z => z)
       cases (Tree.node.inj eq).1
-    · obtain ⟨_,eq,tb⟩ := parts.typeBeta_inv compat.inv ty
+    · obtain ⟨_,eq,tb⟩ := parts.premises compat.inv tf (fun z => z)
+      cases congrFun (eq_of_heq (Tree.node.inj eq).2) ()
       right; right; right; right; right
-      rw [eq]
       refine ⟨_,parts.inst_body compat.ren compat.sub tb B,
         fun θ s => close_typeBeta θ s b B,.inl ⟨?_,?_⟩⟩
       · rw [rank_sub tb]; exact Nat.lt_succ_of_lt (Nat.lt_succ_self _)
@@ -160,10 +171,12 @@ private abbrev Open (e : Tm Fix.ops 1 1) := parts.Has (fun _ => α₀) e α₀
 
 private theorem progressOpen {e} (t : Open e) :
     (∃ i, e = var i) ∨ ∃ d, Open d ∧ Move e d := by
-  rcases advance t (fun _ => ⟨0,rfl⟩) with ⟨_,_,rfl⟩ | ⟨_,rfl⟩ | rfl | ⟨_,rfl⟩ |
+  have h := openHead t (fun _ _ => False) (fun _ => .inl ⟨0,rfl⟩)
+    (fun _ h => h) (fun _ h => h)
+  rcases h.resolve_right id with ⟨_,_,rfl⟩ | ⟨_,rfl⟩ | rfl | ⟨_,rfl⟩ |
       ⟨i,_,eq,_⟩ | move
-  · obtain ⟨_,eq,_⟩ := parts.lam_inv compat.inv t; cases (Tree.node.inj eq).1
-  · obtain ⟨_,eq,_⟩ := parts.tabs_inv compat.inv t; cases (Tree.node.inj eq).1
+  · obtain ⟨_,eq,_⟩ := parts.premises compat.inv t (fun z => z); cases (Tree.node.inj eq).1
+  · obtain ⟨_,eq,_⟩ := parts.premises compat.inv t (fun z => z); cases (Tree.node.inj eq).1
   · cases (Tree.node.inj (fix_inv t)).1
   · cases (Tree.node.inj (tapp_fix_inv t)).1
   · exact .inl ⟨i,eq⟩
@@ -180,24 +193,22 @@ private theorem forward {x : T} (c : Done x) :
     ∀ e, Open e → x = old e → WithST.Converges 0 (erased e) := by
   refine Dynamics.Converges.induct (D := WithFix.dyn) (i := ())
     (P := fun x => ∀ e, Open e → x = old e → WithST.Converges 0 (erased e))
-    (fun s t => unique s t) stop ?_ ?_ c
-  · rintro _ v e t rfl
-    rcases progressOpen t with ⟨i,rfl⟩ | ⟨_,_,u,_⟩
-    · exact ⟨_,.refl,WithST.Demand.value_final rfl⟩
-    · exact False.elim (stop v (u _ _))
-  · rintro _ y s ih e t rfl
-    rcases progressOpen t with ⟨i,rfl⟩ | ⟨d,h,u,v⟩
-    · exact False.elim (stop (oldFinal i) s)
-    have c := ih _ .refl d h (unique s (u _ _))
-    rcases v with ⟨_,eq⟩ | step
-    · unfold erased; rw [eq]; exact c
-    obtain ⟨z,l,f⟩ := c
-    exact ⟨z,.cons (step _) l,f⟩
+    (fun s t => unique s t) stop ?_ c
+  rintro _ _ ih e t rfl
+  rcases progressOpen t with ⟨i,rfl⟩ | ⟨d,h,u,v⟩
+  · exact ⟨_,.refl,WithST.Demand.value_final rfl⟩
+  have c := ih (u _ _) .refl d h rfl
+  rcases v with ⟨_,eq⟩ | step
+  · unfold erased; rw [eq]; exact c
+  obtain ⟨z,l,f⟩ := c
+  exact ⟨z,.cons (step _) l,f⟩
 
 private def Back (y : State) := ∀ e, Open e → y = (0,erased e) → Done (old e)
 
-private theorem backStep (y : State) (next : ∀ z, E y z → Back z) : Back y := by
-  intro e t eq
+private theorem backward {y : State} (c : WithST.dyn.Converges .eval y) : Back y := by
+  refine Dynamics.Converges.induct (D := WithST.dyn) (i := .eval) (P := Back) WithST.step_unique
+    (fun v s => WithST.Demand.halt_of_ready (i := .eval) (WithST.Demand.final_value v) ⟨_,s⟩) ?_ c
+  intro y _ next e t eq
   induction e using WellFounded.induction (measure (fun e : Tm Fix.ops 1 1 => rank e)).wf with
   | h e ih =>
     rcases progressOpen t with ⟨i,rfl⟩ | ⟨d,h,u,v⟩
@@ -209,16 +220,7 @@ private theorem backStep (y : State) (next : ∀ z, E y z → Back z) : Back y :
     · apply ih d lt h
       unfold erased at *
       rw [eq,same]
-    · subst y; exact next _ (step _) d h rfl
-
-private theorem backward {y : State} (c : WithST.dyn.Converges .eval y) : Back y := by
-  have halt : ∀ {x y : State}, WithST.dyn.Final .eval x → E x y → False :=
-    fun v s => WithST.Demand.halt_of_ready (i := .eval) (WithST.Demand.final_value v) ⟨_,s⟩
-  refine Dynamics.Converges.induct (D := WithST.dyn) (i := .eval) (P := Back)
-    WithST.step_unique halt ?_ ?_ c
-  · exact fun y v => backStep y fun _ s => False.elim (halt v s)
-  · intro y z s ih
-    exact backStep y fun _ t => (WithST.step_unique s t) ▸ ih z .refl
+    · subst y; exact next (step _) .refl d h rfl
 
 def observe {m} (e : Tm Fix.ops 0 m) :=
   app (tapp e U) (tabs (lam α₀ (var (Fin.last m))))

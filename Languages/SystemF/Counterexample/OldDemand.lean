@@ -86,7 +86,7 @@ private theorem uniform (h : Pure e) :
         exact .root (.inl (.embed (i := ()) (.inr (.unfoldFix _ _))))
     · refine ⟨Demand.app_not_value no _,?_⟩
       intro n y s
-      have tick := Demand.tick_of_step s
+      have tick := s.tick
       obtain ⟨z,u,rfl⟩ := Demand.invert (i := .eval) (j := .eval) (x := (n,close f))
         (Demand.functionFrame (close x)) tick no
       obtain ⟨a,t,rfl,step⟩ := next u.step
@@ -102,31 +102,23 @@ private theorem survives (σ τ : Fin m → Expr) (cover : ∀ i, σ i = one ∨
   refine Dynamics.Converges.induct (D := WithST.dyn) (i := .eval)
     (P := fun z => ∀ {e : Term m}, Pure e → z.2 = close e →
       Converges z.1 (sub σ e) ∨ Converges z.1 (sub τ e)) step_unique
-    (fun v s => Demand.halt_of_ready (i := .eval) (Demand.final_value v) ⟨_,s⟩) ?_ ?_ conv
-  · rintro z v e h eq
-    rcases uniform h with ⟨i,rfl⟩ | ⟨b,rfl,_⟩ | rfl | ⟨no,_⟩
-    · change Converges _ (σ i) ∨ Converges _ (τ i)
-      rcases cover i with a | a
-      · rw [a]; exact .inl ⟨_,.refl,Demand.value_final rfl⟩
-      · rw [a]; exact .inr ⟨_,.refl,Demand.value_final rfl⟩
-    · rw [Untyped.subst_lam]; exact .inl ⟨_,.refl,Demand.value_final rfl⟩
-    · rw [sub_fix]; exact .inl ⟨_,.refl,Demand.value_final rfl⟩
-    · have yes : Demand.value z.2 = true := Demand.final_value v
-      rw [eq,no] at yes; contradiction
-  · intro z y s ih e h eq
-    obtain ⟨n,x⟩ := z
-    change x = close e at eq
-    subst x
-    have no (val : Demand.value (close e) = true) : False :=
-      Demand.halt_of_ready (i := .eval) (x := (n,close e)) val ⟨_,s⟩
-    rcases uniform h with ⟨i,rfl⟩ | ⟨b,rfl,_⟩ | rfl | ⟨_,next⟩
-    · exact False.elim (no rfl)
-    · apply False.elim; apply no; unfold close; rw [Untyped.subst_lam]; rfl
-    · apply False.elim; apply no; unfold close; rw [sub_fix]; rfl
-    · obtain ⟨a,t,rfl,u⟩ := next s
-      rcases ih _ .refl t rfl with ⟨_,l,hv⟩ | ⟨_,l,hv⟩
-      · exact .inl ⟨_,.cons (u σ) l,hv⟩
-      · exact .inr ⟨_,.cons (u τ) l,hv⟩
+    (fun v s => Demand.halt_of_ready (i := .eval) (Demand.final_value v) ⟨_,s⟩) ?_ conv
+  rintro ⟨n,x⟩ c ih e h eq
+  change x = close e at eq
+  subst x
+  rcases uniform h with ⟨i,rfl⟩ | ⟨b,rfl,_⟩ | rfl | ⟨no,next⟩
+  · change Converges _ (σ i) ∨ Converges _ (τ i)
+    rcases cover i with a | a
+    · rw [a]; exact .inl ⟨_,.refl,Demand.value_final rfl⟩
+    · rw [a]; exact .inr ⟨_,.refl,Demand.value_final rfl⟩
+  · rw [Untyped.subst_lam]; exact .inl ⟨_,.refl,Demand.value_final rfl⟩
+  · rw [sub_fix]; exact .inl ⟨_,.refl,Demand.value_final rfl⟩
+  · rcases c.progress with v | ⟨_,s⟩
+    · exact Bool.noConfusion (no.symm.trans (Demand.final_value v))
+    obtain ⟨a,t,rfl,u⟩ := next s
+    rcases ih s .refl t rfl with ⟨_,l,hv⟩ | ⟨_,l,hv⟩
+    · exact .inl ⟨_,.cons (u σ) l,hv⟩
+    · exact .inr ⟨_,.cons (u τ) l,hv⟩
 
 theorem one_survives {q A} (h : OK WithFix () q A) (x : Expr)
     (c : Converges 0 (ap (ap (compile (ι q)) one) one)) :

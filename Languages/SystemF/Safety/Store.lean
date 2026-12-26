@@ -1,6 +1,7 @@
 import Languages.SystemF.Safety.Base
 import Languages.SystemF.Safety.Demand
 import Languages.SystemF.Safety.Issued
+import Languages.SystemF.API.ST.Instrumented
 
 /-! Moggi & Sabry §6.4. Safety of instrumented evaluation and correspondence of finite evaluations
 before and after erasure. `∆` represents free type variables; `Σ` declares regions and
@@ -582,27 +583,6 @@ private theorem inversion : typingParts.Inversion := by
   rcases s with eq | eq | ⟨_,_,(⟨_,_,eq⟩ | ⟨_,_,_,_,_,eq⟩)⟩ | ⟨_,_,_,_,eq⟩
   all_goals obtain ⟨rfl⟩ := eq; exact .inl trivial
 
-private theorem var_type {Γ : Env WithST.ops n m} {i A}
-    (h : has Γ (var i) A) : Γ i = A := by
-  obtain ⟨⟨r,eq⟩,_⟩ := IC.invert (foreign := typingParts.Foreign) inversion (annotated_iff.mp h) (fun z => z)
-  cases r <;> obtain ⟨e⟩ := eq <;> cases e
-  rfl
-
-/-- In §4.1, `dom(H) = dom(Tρ)` is the `Fin k` shared in `storePremises`. A read in §4.3 extracts
-the derivation at that index; a write replaces just that derivation. -/
-theorem active_cell (i : Fin (m+(D.active r k).cells))
-    (A : Ty WithST.ops (n+(D.regions+1)))
-    (ref : Derives WithST.staticRules (.annotated (.has (extendStore Γ (D.active r k) W)
-      (var i) (stref (tvar (Fin.natAdd n (0 : Fin (D.regions+1)))) A))))
-    (h : Fin k → Body WithST.ops n m (D.active r k))
-    (heap : ∀ j, Derives WithST.staticRules (.annotated (.has (extendStore Γ (D.active r k) W)
-      (h j) (W (j.castAdd D.cells))))) :
-    ∃ j : Fin k, resolve (m := m) (D.active r k) (Untyped.var i) = loc r j.val ∧
-      W (j.castAdd D.cells) = A ∧
-      Derives WithST.staticRules (.annotated (.has (extendStore Γ (D.active r k) W) (h j) A)) := by
-  obtain ⟨j,addr,ty⟩ := active_address Γ W i A (var_type ref)
-  exact ⟨j,addr,ty,ty ▸ heap j⟩
-
 theorem subst_app {a b} (σ : Fin a → Term b) (f x : Term a) :
     Untyped.subst σ (Untyped.app f x) =
       Untyped.app (Untyped.subst σ f) (Untyped.subst σ x) := by
@@ -632,14 +612,6 @@ theorem beta {A B : Ty WithST.ops n} {b : Tm WithST.ops n (m+1)} {x}
   · exact annotated_iff.mpr (typingParts.subst_last ren_cases sub_cases
       (annotated_iff.mp tb) (annotated_iff.mp tx))
 
-/-- §4.3, type β. Type abstraction and application disappear, leaving identical erased terms. -/
-theorem type_beta (A : Ty WithST.ops n) {b : Tm WithST.ops (n+1) m} {C}
-    (tb : Derives WithST.staticRules (.annotated (.has (fun i => renameTy Fin.castSucc (Γ i)) b C))) :
-    erase (tapp (tabs b) A) = erase (subst (snoc tvar A) var b) ∧
-    Derives WithST.staticRules (.annotated (.has Γ (subst (snoc tvar A) var b) (substTy (snoc tvar A) C))) := by
-  exact ⟨(erase_subst_types _ b).symm,annotated_iff.mpr
-    (typingParts.inst_body ren_cases sub_cases (Γ := Γ) (annotated_iff.mp tb) A)⟩
-
 theorem beta_preservation {A B b x}
     (t : Derives WithST.staticRules (.annotated (.has Γ (app (lam A b) x) B))) :
     WithST.dyn.Step .eval (next,Untyped.subst δ (erase (app (lam A b) x)))
@@ -647,13 +619,6 @@ theorem beta_preservation {A B b x}
     Derives WithST.staticRules (.annotated (.has Γ (subst tvar (snoc var x) b) B)) := by
   obtain ⟨tb,tx⟩ := typingParts.beta_inv inversion (annotated_iff.mp t)
   exact beta Γ next δ (annotated_iff.mpr tb) (annotated_iff.mpr tx)
-
-theorem type_beta_preservation {A B b}
-    (t : Derives WithST.staticRules (.annotated (.has Γ (tapp (tabs b) A) B))) :
-    erase (tapp (tabs b) A) = erase (subst (snoc tvar A) var b) ∧
-    Derives WithST.staticRules (.annotated (.has Γ (subst (snoc tvar A) var b) B)) := by
-  obtain ⟨_,rfl,tb⟩ := typingParts.typeBeta_inv inversion (annotated_iff.mp t)
-  exact type_beta Γ A (annotated_iff.mpr tb)
 
 /-- §4.3. Unfolding `fix @A f` does not demand evaluation of `f`. -/
 theorem unfold_fix (A : Ty WithST.ops n) (f : Tm WithST.ops n m)
@@ -699,27 +664,9 @@ private theorem resolve_ret (s A : Ty WithST.ops (n+(L).regions)) (x : Body With
   apply congrArg (fun f => Untyped.app f (out x))
   apply congrArg (Tree.node _); funext a; cases a
 
-variable (i : Fin (m+(D.active r k).cells)) (A : Ty WithST.ops (n+(D.regions+1)))
-    (ref : Derives WithST.staticRules (.annotated (.has (extendStore Γ (D.active r k) W)
-      (var i) (stref (tvar (Fin.natAdd n (0 : Fin (D.regions+1)))) A))))
-    (h : Fin k → Body WithST.ops n m (D.active r k))
+variable (A : Ty WithST.ops (n+(D.regions+1))) (h : Fin k → Body WithST.ops n m (D.active r k))
     (heap : ∀ j, Derives WithST.staticRules (.annotated (.has (extendStore Γ (D.active r k) W)
       (h j) (W (j.castAdd D.cells)))))
-
-/-- §4.2, region exit; §4.3, `RunReturn`. Binding local declarations with `hide` preserves typing
-of locations captured by `u` and the erasure even after discarding the heap. -/
-theorem run_return (B : Ty WithST.ops n) (u : Body WithST.ops n m L)
-    (t : Derives WithST.staticRules (.annotated (.has Δ u (renameTy (Fin.castAdd (L).regions) B)))) :
-    WithST.dyn.Step .eval
-      (next,Erased.run r ⟨k,out ∘ h⟩ (out (ST.ret ρ (renameTy (Fin.castAdd (L).regions) B) u)))
-      (next,Untyped.subst δ (erase (hide L u))) ∧
-    Derives WithST.staticRules (.annotated (.has Γ (hide L u) B)) := by
-  constructor
-  · erw [resolve_ret (D := D) (r := r) (k := k) δ ρ _ u]
-    exact .root (.inr (.exit next r ⟨k,out ∘ h⟩ (out u)))
-  · refine .apply (.inr (.inr (.inl ⟨_,.inr (.inr (.inr
-      ⟨n,m,Γ,.inr (.inr (.inl ⟨L,B,.inl ⟨W,u,⟨rfl⟩⟩⟩))⟩)),rfl⟩))) ?_
-    intro j; change Fin 1 at j; rw [Subsingleton.elim j 0]; exact t
 
 theorem resolve_run (e : Body WithST.ops n m L) :
     Untyped.subst δ (erase (Runtime.run r k D h e)) = Erased.run r ⟨k,out ∘ h⟩ (out e) := by
@@ -807,48 +754,6 @@ theorem run_step {s : Nat} {H : Heap 0} {a : Expr} (B : Ty WithST.ops n)
       (d := (next,⟨k,out ∘ h⟩,out e)) (.inr (.underRun r)) step
   · exact run_typed Γ W h B e ps
 
-/-- Reconstruct `K` in §4.2. `f` is the continuation weakened to the post-execution environment.
-The original heap `H` and final heap may differ in size. -/
-theorem bind_step {s : Nat} {H : Heap 0} {a : Expr}
-    (B : Ty WithST.ops (n+(L).regions)) (e f : Body WithST.ops n m L)
-    (tf : Derives WithST.staticRules (.annotated (.has Δ f (arr A (st ρ B)))))
-    (step : WithST.dyn.Step (.exec r) (s,H,a) (next,⟨k,out ∘ h⟩,out e))
-    (ps : ∀ p, Derives WithST.staticRules (.annotated ((storePremises Γ r k D W h e A).2 p))) :
-    WithST.dyn.Step (.exec r) (s,H,Erased.bindM a (out f))
-      (next,⟨k,out ∘ h⟩,out (ST.bindM ρ A B e f)) ∧
-    ∀ p, Derives WithST.staticRules (.annotated
-      ((storePremises Γ r k D W h (ST.bindM ρ A B e f) B).2 p)) := by
-  constructor
-  · have eq : out (ST.bindM ρ A B e f) = Erased.bindM (out e) (out f) := by
-      unfold ST.bindM
-      erw [resolve_app δ _ f,resolve_app δ _ e]
-      congr 2
-      apply congrArg (Tree.node _); funext j; cases j
-    erw [eq]
-    exact .under (D := WithST.dyn) (i := .exec r) (c := (s,H,a))
-      (d := (next,⟨k,out ∘ h⟩,out e)) (.inr (.underBind r (out f))) step
-  intro p; change Option (Fin k) at p
-  cases p with
-  | none => exact bind_typed (ps none) tf
-  | some j => exact ps (some j)
-
-include heap in
-/-- §4.3, `bind (pure u) f`. Apply the continuation to `u` and reuse every cell derivation
-unchanged. -/
-theorem bind_pure (B : Ty WithST.ops (n+(L).regions)) (u f : Body WithST.ops n m L)
-    (tu : Derives WithST.staticRules (.annotated (.has Δ u A)))
-    (tf : Derives WithST.staticRules (.annotated (.has Δ f (arr A (st ρ B))))) :
-    WithST.dyn.Step (.exec r) (next,⟨k,out ∘ h⟩,Erased.bindM (out (ST.ret ρ A u)) (out f))
-      (next,⟨k,out ∘ h⟩,out (app f u)) ∧
-    ∀ p, Derives WithST.staticRules (.annotated ((storePremises Γ r k D W h (app f u) B).2 p)) := by
-  constructor
-  · erw [resolve_ret (D := D) (r := r) (k := k) δ ρ A u,resolve_app δ f u]
-    exact .root (.inr (.bindPure next r ⟨k,out ∘ h⟩ (out u) (out f)))
-  intro p; change Option (Fin k) at p
-  cases p with
-  | some a => exact heap a
-  | none => exact annotated_iff.mpr (typingParts.appTy (annotated_iff.mp tf) (annotated_iff.mp tu))
-
 theorem subst_loc {a b t j} (σ : Fin a → Term b) :
     Untyped.subst σ (loc t j) = loc t j := by
   apply congrArg (Tree.node _); funext i; cases i
@@ -935,58 +840,6 @@ theorem newRef_step (x : Body WithST.ops n m L)
       | last => simp only [h',new,snoc_last]; exact keep t
       | cast j => simp only [h',old,snoc_castSucc]; exact keep (heap j)
 
-include ref heap in
-/-- §4.3, read. Apply `get` with the address witness of §4.4 and reconstruct all premises required
-by `run` for the same heap and `pure (H(ℓ))`. -/
-theorem get_step :
-    ∃ j : Fin k, out (var i) = loc r j.val ∧
-      Derives WithST.staticRules (.annotated (.has Δ (h j) A)) ∧
-      WithST.dyn.Step (.exec r) (next,⟨k,out ∘ h⟩,getRef (out (var i)))
-        (next,⟨k,out ∘ h⟩,out (ST.ret ρ A (h j))) ∧
-      ∀ p, Derives WithST.staticRules (.annotated
-        ((storePremises Γ r k D W h (ST.ret ρ A (h j)) A).2 p)) := by
-  obtain ⟨j,eq,_,t⟩ := active_cell Γ W i A ref h heap
-  have addr : out (var i) = loc r j.val := by
-    change Untyped.subst δ (resolve L (Untyped.var i)) = _
-    rw [eq,subst_loc]
-  refine ⟨j,addr,t,?_,?_⟩
-  · erw [addr,resolve_ret (D := D) (r := r) (k := k) δ ρ A (h j)]
-    exact .root (.inr (.get next r ⟨k,out ∘ h⟩ j r))
-  · intro p; change Option (Fin k) at p
-    cases p with
-    | none => exact ret_typed ρ t
-    | some a => exact heap a
-
-include ref heap in
-/-- §4.3, write. `setST` returns the reference. Replace only the term at that address and check
-all cells and the result term under the same `W`. -/
-theorem set_step (x : Body WithST.ops n m L)
-    (t : Derives WithST.staticRules (.annotated (.has Δ x A))) :
-    ∃ j : Fin k, out (var i) = loc r j.val ∧
-      let h' := fun a => if a = j then x else h a
-      WithST.dyn.Step (.exec r) (next,⟨k,out ∘ h⟩,setRef (out (var i)) (out x))
-        (next,⟨k,out ∘ h'⟩,out (ST.ret ρ (stref ρ A) (var i))) ∧
-      ∀ p, Derives WithST.staticRules (.annotated
-        ((storePremises Γ r k D W h' (ST.ret ρ (stref ρ A) (var i)) (stref ρ A)).2 p)) := by
-  obtain ⟨j,eq,ty,_⟩ := active_cell Γ W i A ref h heap
-  have addr : out (var i) = loc r j.val := by
-    change Untyped.subst δ (resolve L (Untyped.var i)) = _
-    rw [eq,subst_loc]
-  refine ⟨j,addr,?_,?_⟩
-  · have update : out ∘ (fun a => if a = j then x else h a) =
-        fun a => if a = j then out x else (out ∘ h) a := by
-      funext a; simp only [Function.comp_apply]; split <;> rfl
-    rw [resolve_ret,addr,update]
-    exact .root (.inr (.set next r ⟨k,out ∘ h⟩ j r (out x)))
-  · intro p; change Option (Fin k) at p
-    cases p with
-    | none => exact ret_typed ρ ref
-    | some a =>
-      change has Δ (if a = j then x else h a) (W (a.castAdd D.cells))
-      split
-      · subst a; rw [ty]; exact t
-      · exact heap a
-
 end
 
 section
@@ -1010,29 +863,6 @@ theorem subst_op {a b} (σ : Fin a → Term b) (p : Prim) :
 
 theorem sub_unit {p} (σ : Fin p → Ty WithST.ops n) : substTy σ unitTy = unitTy := by
   apply congrArg (Tree.node _); funext j; cases j
-
-/-- Case analysis inspects only the erased scrutinee and returns the selected branch unevaluated. -/
-theorem unit_case {e x : Tm WithST.ops n m} {A}
-    (v : close[e] = Erased.op .unitVal)
-    (t : Derives WithST.staticRules (.annotated (.has Γ x A))) :
-    WithST.dyn.Step .eval (next,close[ST.caseUnit A e x]) (next,close[x]) ∧
-      Derives WithST.staticRules (.annotated (.has Γ x A)) := by
-  simp only [ST.caseUnit,erase_app,erase_tapp,erase_op,subst_app,subst_op,v]
-  exact ⟨.root (.inr (.unitCase next close[x])),t⟩
-
-theorem bool_case {e x y : Tm WithST.ops n m} {A b}
-    (v : close[e] = Erased.op (.boolVal b))
-    (tx : Derives WithST.staticRules (.annotated (.has Γ x A)))
-    (ty : Derives WithST.staticRules (.annotated (.has Γ y A))) :
-    let z := if b then x else y
-    WithST.dyn.Step .eval (next,close[ST.caseBool A e x y]) (next,close[z]) ∧
-      Derives WithST.staticRules (.annotated (.has Γ z A)) := by
-  simp only [ST.caseBool,erase_app,erase_tapp,erase_op,subst_app,subst_op,v]
-  have s : WithST.dyn.Step .eval (next,Erased.caseBool (Erased.op (.boolVal b)) close[x] close[y])
-      (next,if b then close[x] else close[y]) := .root (.inr (.boolCase next b close[x] close[y]))
-  cases b
-  · exact ⟨s,ty⟩
-  · exact ⟨s,tx⟩
 
 /-- Comparison uses both region ID and address, independently of store contents. -/
 theorem compare_step (Γ : Env WithST.ops n m) (s A : Ty WithST.ops n) {x y : Tm WithST.ops n m}
@@ -1389,22 +1219,6 @@ theorem canonical_bool (ty : Derives WithST.staticRules (.annotated (.has Γ e b
   generalize Untyped.subst δ (erase e) = x at h ⊢
   cases h <;> first | exact ⟨_,rfl⟩ | cases eq
 
-/-- §4.4. Neither `readSTRef` nor `writeSTRef` is a value until the reference has been matched.
-Only the corresponding internal operations remain in values passed to execution. -/
-theorem canonical_action {s A} (ty : Derives WithST.staticRules (.annotated (.has Γ e (st s A)))) :
-    let x := Untyped.subst δ (erase e)
-    (∃ u, x = Erased.ret u) ∨ (∃ u f, x = Erased.bindM u f) ∨
-      (∃ u, x = Erased.newSTRef u) ∨ (∃ u, x = getRef u) ∨ (∃ u w, x = setRef u w) := by
-  have h := canonical refs v ty
-  generalize eq : st s A = T at h
-  generalize Untyped.subst δ (erase e) = x at h ⊢
-  cases h <;> try cases eq
-  · exact .inl ⟨_,rfl⟩
-  · exact .inr (.inl ⟨_,_,rfl⟩)
-  · exact .inr (.inr (.inl ⟨_,rfl⟩))
-  · exact .inr (.inr (.inr (.inl ⟨_,rfl⟩)))
-  · exact .inr (.inr (.inr (.inr ⟨_,_,rfl⟩)))
-
 end
 
 /-- A reference value with state type `s` points to a location of the same type in the
@@ -1562,16 +1376,6 @@ theorem compile_ok {e A} (h : Typed e A) : OK WithST .eval (0,compile e) A := by
   have eq : ι ∘ (Fin.elim0 : Env WithST.source 0 0) = Fin.elim0 := funext fun i => nomatch i
   rw [eq] at t
   exact eval_ok.mpr ⟨issued.compile e,ι e,rfl,t⟩
-
-theorem beta_ok {n A b x T}
-    (t : Derives WithST.staticRules (.annotated (.has Fin.elim0 (app (lam A b) x) (ι T))))
-    (h : issued n (erase (app (lam A b) x))) :
-    WithST.dyn.Step .eval (n,erase (app (lam A b) x)) (n,erase (subst tvar (snoc var x) b)) ∧
-      OK WithST .eval (n,erase (subst tvar (snoc var x) b)) T := by
-  obtain ⟨step,ty⟩ := beta_preservation Fin.elim0 n Untyped.var t
-  have id (e : Expr) : Untyped.subst Untyped.var e = e := TwoLevel.subst_id (Untyped.ops ⊕ₛ target) e
-  rw [id,id] at step
-  exact ⟨step,eval_ok.mpr ⟨(issued_step step h).2,_,rfl,ty⟩⟩
 
 /-- Erase a public term at `.start` only once. The remaining finite sequence, including arbitrary
 intermediate configurations, reduces to preservation and progress for `.eval`. -/

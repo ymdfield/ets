@@ -88,7 +88,7 @@ private theorem stFrame (wf : PreservationReq g) {i j} (f : ST.Frame ops (Holds 
     refine Stack.wrap (plugFrame := act g) (.inr (.inl (.seqFirst Γ t))) ?_ e
     exact fun _ z => plainSeq.mpr ⟨z,c.term wf l p⟩
 
-theorem presFrame (wf : PreservationReq g) {i j} (f : Frames g i j)
+private theorem presFrame (wf : PreservationReq g) {i j} (f : Frames g i j)
     {x y : ST.Config ops i} (h : Active i x ∧ Pres g w v i x y) :
     Active j (act g f x) ∧ Pres g w v j (act g f x) (act g f y) := by
   refine ⟨frameActive f h.1,?_⟩
@@ -98,16 +98,20 @@ theorem presFrame (wf : PreservationReq g) {i j} (f : Frames g i j)
   · exact stFrame wf f _ _ h.1 h.2
   · cases e
 
-private theorem presStep (wf : PreservationReq g) {i : (WithST g).dyn.Mode}
-    {a b : (WithST g).dyn.Config i} (s : (WithST g).dyn.Step i a b) :
-    Active i a.2 ∧ Pres g a.1 b.1 i a.2 b.2 := by
-  induction s with
-  | root h => exact ⟨rootActive h,presRoot wf h⟩
-  | under f _ ih => exact presFrame wf f ih
+/-- A local change need only preserve the active judgment. Lifting it through the context
+also covers heap replacement, which is not a reduction rule. -/
+theorem preserveContext (wf : PreservationReq g) {i j} (E : Ctx (Frames g) i j)
+    {a b : (WithST g).dyn.Config i} (p : Active i a.2 ∧ Pres g a.1 b.1 i a.2 b.2) :
+    Active j (enclose E a).2 ∧
+      Pres g (enclose E a).1 (enclose E b).1 j (enclose E a).2 (enclose E b).2 := by
+  induction E with
+  | hole => exact p
+  | wrap f _ ih => exact presFrame wf f ih
 
 theorem preservationAtStart (wf : PreservationReq g) : PreservationAt (WithST g) (WithST g).start := by
   intro a b T ok step
+  obtain ⟨_,E,x,y,r,rfl,rfl⟩ := (WithST g).dyn.step_iff.mp step
   obtain ⟨stack,t⟩ := ok_iff.mp ok
-  exact ok_iff.mpr ((presStep wf step).2 t stack)
+  exact ok_iff.mpr ((preserveContext wf E (a := x) (b := y) ⟨rootActive r,presRoot wf r⟩).2 t stack)
 
 end Languages.SystemFC.WithST

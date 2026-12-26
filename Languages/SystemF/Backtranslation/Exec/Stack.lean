@@ -19,14 +19,6 @@ theorem Safe.stack (h : Safe (.exec r) (n,H,Replay.stack fs x)) : Safe (.exec r)
   | cons f fs ih =>
     exact @Safe.inside (.exec r) (.exec r) (n,H,x) (.inr (.underBind r f)) (ih h)
 
-theorem stack_steps (fs : List Expr) (s : WithST.dyn.Steps (.exec r) (n,H,x) (m,G,y)) :
-    WithST.dyn.Steps (.exec r) (n,H,stack fs x) (m,G,stack fs y) := by
-  induction fs generalizing x y with
-  | nil => exact s
-  | cons f fs ih =>
-    exact ih (x := bindM x f) (y := bindM y f)
-      (s.under (D := WithST.dyn) (i := .exec r) (j := .exec r) (.inr (.underBind r f)))
-
 theorem Plus.stack (fs : List Expr) (s : Plus (.exec r) (n,H,x) (m,G,y)) :
     Plus (.exec r) (n,H,Replay.stack fs x) (m,G,Replay.stack fs y) := by
   induction fs generalizing x y with

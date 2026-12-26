@@ -46,13 +46,14 @@ theorem Simulation.forward (final : ∀ {x y W}, D.Final i x → R W (term i x) 
     (h : D.Converges i x) : D.Converges i y := by
   revert W y
   refine Dynamics.Converges.induct (P := fun x => ∀ {W y}, Valid W (supply i x) (supply i y) →
-    R W (term i x) (term i y) → D.Converges i y) unique stop ?_ ?_ h
-  · exact fun _ v _ _ _ r => ⟨_,.refl,final v r⟩
-  · intro x z s ih W y valid r
-    rcases simulate s valid r with ⟨_,d,_,a,v,u⟩ | ⟨_,b,_,v,u⟩
-    · obtain ⟨_,l,f⟩ := ih _ .refl (y := d) v u
-      exact ⟨_,.cons a l,f⟩
-    · exact ih _ b (y := y) v u
+    R W (term i x) (term i y) → D.Converges i y) unique stop ?_ h
+  intro x c ih W y valid r
+  rcases c.progress with f | ⟨z,s⟩
+  · exact ⟨_,.refl,final f r⟩
+  rcases simulate s valid r with ⟨_,d,_,a,v,u⟩ | ⟨_,b,_,v,u⟩
+  · obtain ⟨_,l,f⟩ := ih s .refl (y := d) v u
+    exact ⟨_,.cons a l,f⟩
+  · exact ih s b (y := y) v u
 
 /-- In the reverse direction, use progress of reachable left configurations only when the right
 converges. If the remaining step count on the right does not decrease, the left term shrinks. -/
@@ -63,27 +64,17 @@ theorem Simulation.backward
     (h : D.Converges i y) : D.Converges i x := by
   let back := fun v => ∀ {u W}, D.Steps i x u → Valid W (supply i u) (supply i v) →
     R W (term i u) (term i v) → D.Converges i u
-  have advance (v) (c : D.Converges i v) (next : ∀ d, D.Step i v d → back d) : back v := by
-    intro u W path valid r
-    induction u using WellFounded.induction (measure (fun a => weight (term i a))).wf generalizing W with
-    | h u ih =>
-      rcases progress path c valid r with f | ⟨z,s⟩
-      · exact ⟨_,.refl,f⟩
-      rcases simulate s valid r with ⟨_,d,_,a,p,q⟩ | ⟨w,l,lt,p,q⟩
-      · obtain ⟨_,steps,f⟩ := next d a (path.trans (.cons s .refl)) p q
-        exact ⟨_,.cons s steps,f⟩
-      · have steps := Dynamics.Steps.cons s l
-        obtain ⟨_,rest,f⟩ := ih w lt (path.trans steps) p q
-        exact ⟨_,steps.trans rest,f⟩
-  suffices back y from this .refl ok t
-  obtain ⟨_,steps,f⟩ := h
-  clear ok t
-  induction steps with
-  | refl => exact advance _ ⟨_,.refl,f⟩ fun _ s => (stop f s).elim
-  | cons s l ih =>
-    apply advance _ ⟨_,.cons s l,f⟩
-    intro d a
-    cases unique s a
-    exact ih f
+  refine Dynamics.Converges.induct (P := back) unique stop ?_ h .refl ok t
+  intro v c next u W path valid r
+  induction u using WellFounded.induction (measure (fun a => weight (term i a))).wf generalizing W with
+  | h u ih =>
+    rcases progress path c valid r with f | ⟨z,s⟩
+    · exact ⟨_,.refl,f⟩
+    rcases simulate s valid r with ⟨_,_,_,a,p,q⟩ | ⟨w,l,lt,p,q⟩
+    · obtain ⟨_,steps,f⟩ := next a .refl (path.trans (.cons s .refl)) p q
+      exact ⟨_,.cons s steps,f⟩
+    · have steps := Dynamics.Steps.cons s l
+      obtain ⟨_,rest,f⟩ := ih w lt (path.trans steps) p q
+      exact ⟨_,steps.trans rest,f⟩
 
 end ETS.Fresh
