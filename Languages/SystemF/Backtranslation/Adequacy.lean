@@ -1,0 +1,45 @@
+import Languages.SystemF.Backtranslation.Exec.Run
+import Languages.SystemF.Observation.Preservation
+
+/-! §8.4。どちらか一方が収束すれば、その評価の長さを超える接頭列は
+存在しない。その歩数での対応から単位型の値が得られる。 -/
+namespace Languages.SystemF.WithST.NoStrict
+open ETS ST.Erased Replay
+
+theorem adequate : Adequate translation := by
+  intro x y ok back
+  have safe : Safe .eval (0,x) := by
+    intro z s
+    obtain ⟨typed,progress⟩ := soundnessAt .eval _ _ _ ok s
+    refine ⟨fun no => ?_,fun t => isolation typed t⟩
+    rcases progress with v | step
+    · exact Bool.noConfusion (no.symm.trans (Demand.final_value v))
+    · exact step
+  let A : Replay.Locations Unit := fun _ _ _ => False
+  have known : Known A 0 := fun h => False.elim h
+  obtain ⟨P,t,u⟩ := Replay.Layout.of_back (A := A) back
+  have both (k : Nat) (limit : ¬ (Far .eval k (0,x) ∧ Long k y)) :
+      Converges 0 x ∧ Converges 0 y := by
+    rcases Replay.evaluates k known safe t with ⟨l,f⟩ | ⟨m,v,_,s,b,h⟩
+    · exact False.elim (limit ⟨l,f (u ())⟩)
+    obtain rfl := unit_result (soundnessAt .eval _ _ _ ok s).1 b
+    exact ⟨⟨_,s,Demand.value_final b⟩,
+      ⟨_,h.unit (u ()),Demand.value_final (e := WithFix.erase WithFix.identity) rfl⟩⟩
+  constructor
+  · intro c
+    obtain ⟨k,b⟩ := Far.bound c
+    exact (both k fun l => b l.1).2
+  · intro c
+    obtain ⟨k,b⟩ := Far.bound c
+    exact (both k fun l => b l.2).1
+
+/-- 系4。正格更新を含まない旧型の閉項は、同じ条件を満たす全公開文脈で
+ある `WithFix` の閉項と収束の有無が一致する。 -/
+theorem oldDefinability : OldDefinability :=
+  definability_of_translation adequate
+
+/-- 定理3。正格更新を含まない公開文脈は、`WithFix` で文脈同値な閉項を区別できない。 -/
+theorem contextualPreservation : ContextualPreservation :=
+  preservation_of_definability oldDefinability
+
+end Languages.SystemF.WithST.NoStrict

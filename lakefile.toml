@@ -1,0 +1,14 @@
+name = "ets"
+version = "0.1.0"
+defaultTargets = ["ExtensibleTypeSystem", "Languages"]
+testDriver = "Checks"
+
+[[lean_lib]]
+name = "ExtensibleTypeSystem"
+globs = ["ExtensibleTypeSystem", "ExtensibleTypeSystem.+"]
+
+[[lean_lib]]
+name = "Languages"
+
+[[lean_lib]]
+name = "Checks"
